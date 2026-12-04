@@ -1,0 +1,49 @@
+# Giữ dự án Supabase (gói miễn phí) không bị tự TẠM DỪNG sau 7 ngày không hoạt động.
+# Chạy tự động 2 ngày/lần trên máy chủ GitHub (miễn phí), không cần máy tính bật.
+# Cần 2 "secret" trong repo: Settings → Secrets and variables → Actions → New repository secret
+#   SUPABASE_URL  = https://xxxx.supabase.co
+#   SUPABASE_KEY  = Publishable key (sb_publishable_…) hoặc anon key (eyJ…)  — KHÔNG dùng secret key
+# Chạy thử: tab Actions → "Giữ Supabase hoạt động" → Run workflow.
+name: Giữ Supabase hoạt động
+
+on:
+  schedule:
+    - cron: '17 1 */2 * *'   # 08:17 sáng giờ Việt Nam, 2 ngày một lần
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  nhip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gửi nhịp tới Supabase
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::error::Chưa khai báo SUPABASE_URL / SUPABASE_KEY trong Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          URL="${SB_URL%/}"
+          AUTH=()
+          case "$SB_KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $SB_KEY");; esac
+          code=000
+          for i in 1 2 3; do
+            code=$(curl -s -o out.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/bc_heartbeat" \
+              -H "apikey: $SB_KEY" "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"src":"github"}' || true)
+            echo "Lần $i: HTTP $code $(cat out.txt 2>/dev/null)"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::Supabase không trả lời (HTTP $code). Nếu dự án đã bị tạm dừng: vào supabase.com → chọn dự án → Restore project. Nếu báo 404: chạy lại file supabase-schema.sql."
+          exit 1
+
+      - name: Giữ lịch chạy không bị GitHub tự tắt (repo không có thay đổi 60 ngày)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-giu-hoat-dong.yml/enable" || true
