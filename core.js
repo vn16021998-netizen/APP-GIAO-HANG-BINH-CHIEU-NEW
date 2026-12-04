@@ -7,7 +7,7 @@
    ===================================================================== */
 
 const APP_NAME = 'App quản lý công việc giao hàng của tài xế nhà Bình Chiểu';
-const APP_VERSION = '3.0.1';   // đổi cùng version.json mỗi lần phát hành
+const APP_VERSION = '3.1.0';   // đổi cùng version.json mỗi lần phát hành
 const SCHEMA_VERSION = 3;      // tăng khi đổi cấu trúc dữ liệu → tự chạy migrate()
 
 const ROLES = { admin: 'Quản trị (Admin)', dieuphoi: 'Điều phối', taixe: 'Tài xế', ketoan: 'Kế toán / Đối soát' };
@@ -130,9 +130,10 @@ function toast(msg, ms = 2600) {
 }
 
 /* ---------- Khoảng thời gian lọc nhanh (hôm qua / hôm nay / tuần này / tháng này / tùy chỉnh) ---------- */
-const PRESETS = [['yesterday', 'Hôm qua'], ['today', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này'], ['custom', 'Tùy chỉnh']];
+const PRESETS = [['yesterday', 'Hôm qua'], ['today', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này'], ['all', 'Tất cả'], ['custom', 'Tùy chỉnh']];
 function presetRange(p) {
   const t = today(), d = dt0(t);
+  if (p === 'all') return ['0000-01-01', '9999-12-31'];
   if (p === 'yesterday') { const y = addDays(t, -1); return [y, y]; }
   if (p === 'week') { const mon = addDays(t, -((d.getDay() + 6) % 7)); return [mon, addDays(mon, 6)]; }
   if (p === 'month') { const a = t.slice(0, 8) + '01', e = new Date(d.getFullYear(), d.getMonth() + 1, 0); return [a, localDate(e)]; }

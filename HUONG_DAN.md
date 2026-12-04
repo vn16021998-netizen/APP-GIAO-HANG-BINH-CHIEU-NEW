@@ -1,6 +1,6 @@
 # App quản lý công việc giao hàng của tài xế nhà Bình Chiểu
 
-Phiên bản **3.0.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
+Phiên bản **3.1.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
 
 **Chạy hoàn toàn trên GitHub Pages + Supabase** (không dùng Google Sheet / Apps Script nữa). Dữ liệu và ảnh nằm trên **Supabase**; một máy tính văn phòng tự sao lưu về **OneDrive** mỗi ngày. Khối lượng hàng hiển thị theo **gram**; tải trọng xe tính **kg**.
 
@@ -16,9 +16,9 @@ Phiên bản **3.0.0** · Kho vận NutriNest · Ứng dụng web cài được 
 | `geo.js` | Tỉnh/thành, quận/huyện cũ, bảng phường/xã mới (từ 01/7/2025), quy đổi địa chỉ, tọa độ ước lượng |
 | `core.js` | Lưu trữ, đồng bộ Supabase, thuật toán tuyến, chuẩn Excel |
 | `app.js`, `views-ops.js`, `views-field.js`, `views-admin.js` | Các màn hình |
-| `sw.js`, `manifest.webmanifest`, `icons/` | Cài lên màn hình chính, chạy toàn màn hình, mở được khi mất mạng |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Cài lên màn hình chính (icon thường + icon maskable cho Android), chạy toàn màn hình, mở được khi mất mạng |
 | `version.json` | Số phiên bản mới nhất, để app báo “Có phiên bản mới” |
-| `supabase-schema.sql` | Cài Supabase: bảng dữ liệu, kho ảnh, nhịp giữ hoạt động, xem dung lượng |
+| `supabase-schema.sql` | Cài Supabase: bảng dữ liệu, kho ảnh, nhịp giữ hoạt động, xem dung lượng, các bảng xem như Excel (`xl_…`) |
 | `.github/workflows/supabase-giu-hoat-dong.yml` | GitHub tự “đánh thức” Supabase 2 ngày/lần (chống tự tạm dừng sau 7 ngày) |
 | `onedrive-sync/` | Bộ cài cho **máy tính văn phòng**: tự chép dữ liệu (Excel) + ảnh từ Supabase về OneDrive mỗi ngày |
 
@@ -80,8 +80,37 @@ Script **chỉ đọc** Supabase, không xóa gì. Đổi URL/key: chạy lại 
 ### 2.6 Nạp danh mục khách hàng, địa chỉ từ Excel
 Vào **Excel In/Out → Nhập danh mục khách hàng / địa chỉ giao**, chọn **cùng lúc 2 file**: “Hạn mức giao hàng từng khách hàng.xlsx” và “Địa chỉ giao hàng.xlsx”, bấm **Nhập vào danh mục**. App tự bỏ các mã nhân viên, lấy tỉnh và quận/huyện từ địa chỉ, lấy hạn mức giao hàng (ngày), kênh bán hàng, khu vực, và gộp nhiều địa chỉ giao của một khách. Dữ liệu tự lưu lên Supabase, các máy khác thấy ngay.
 
-### 2.7 Máy mới / nhân sự mới
-Admin thêm nhân sự ở **Danh mục → Người dùng** và cấp PIN. Nhân sự mở địa chỉ app trên điện thoại (Chrome/Safari), **Thêm vào màn hình chính**, nhập **mã nhân viên + PIN** là thấy đầy đủ dữ liệu. Không cần bước kết nối nào khác (nhờ `config.js` đã điền sẵn).
+### 2.7 Nhân sự mới và cài app lên màn hình chính điện thoại
+Admin thêm nhân sự ở **Danh mục → Người dùng** và cấp PIN. Nhân sự mở địa chỉ app, nhập **mã nhân viên + PIN** là thấy đầy đủ dữ liệu (không cần bước kết nối nào khác nhờ `config.js`).
+
+**Cài app như app thật (toàn màn hình, không còn thanh địa chỉ)** – làm một lần trên mỗi điện thoại:
+
+| Điện thoại | Cách làm |
+|---|---|
+| **iPhone / iPad** | Mở địa chỉ app bằng **Safari** (bắt buộc, không dùng Zalo / Facebook / Chrome). Bấm nút **Chia sẻ** ⬆ ở thanh dưới → kéo xuống chọn **Thêm vào MH chính** (Add to Home Screen) → **Thêm**. |
+| **Android** | Mở bằng **Chrome**. Nếu hiện nút **Cài app ngay** trên màn hình đăng nhập thì bấm. Không có thì bấm **⋮** (góc phải trên) → **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính** → **Cài đặt**. |
+| **Máy tính (Chrome / Edge)** | Bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → **Cài đặt Giao hàng BC**. |
+
+- Ngay trên **màn hình đăng nhập** có khung hướng dẫn cài theo đúng loại điện thoại. Sau khi đăng nhập trên điện thoại chưa cài app, có thanh vàng **“Cài app lên màn hình chính”** (bấm **Cách cài** để xem, **Ẩn** để tắt). Xem lại bất cứ lúc nào ở **Tài khoản** (góc phải trên) hoặc **Cài đặt**.
+- **Không cài được?** Nguyên nhân thường gặp: mở link trong **Zalo / Facebook / Messenger** (app báo rõ và có nút *Sao chép đường dẫn* để dán vào Chrome / Safari); iPhone không mở bằng Safari; địa chỉ không bắt đầu bằng `https://` (GitHub Pages đã là https).
+- Sau khi cài, app có biểu tượng NutriNest màu vàng trên màn hình chính. Đăng nhập và dữ liệu được giữ nguyên; app tự nhắc khi có phiên bản mới.
+
+### 2.8 Xem dữ liệu Supabase như file Excel
+Dữ liệu gốc của app nằm ở bảng `bc_records` (dạng JSON, khó đọc). Để xem như Excel, chạy lại file `supabase-schema.sql` trong **SQL Editor** (Supabase hỏi xác nhận vì có lệnh `drop view`: chọn **Run this query**). File tạo thêm các “bảng xem” giống sheet Excel:
+
+| Bảng xem (view) | Giống sheet | Nội dung |
+|---|---|---|
+| `xl_don_hang` | DON_HANG | Đơn giao: mã đơn, ngày, khách, địa chỉ cũ / mới, thùng, **gram**, trạng thái tiếng Việt, tài xế, giờ đến / giao… |
+| `xl_chuyen_giao` | CHUYEN_GIAO | Chuyến giao: tài xế, xe, giờ nhận / lên hàng / di chuyển / về kho |
+| `xl_khach_hang` | KHACH_HANG | Danh mục khách hàng |
+| `xl_dia_chi_giao` | DIA_CHI_GIAO | Mỗi khách có nhiều mã địa chỉ giao |
+| `xl_xe`, `xl_nhan_su` | XE, NHAN_SU | Xe, nhân sự (không có PIN) |
+| `xl_doi_soat` | DOI_SOAT | Đối soát theo tài xế / ngày |
+| `xl_nhat_ky` | NHAT_KY | Nhật ký thao tác |
+| `xl_anh_giao` | – | Danh sách ảnh (đường dẫn trong Storage `bc-photos`, dung lượng KB) |
+
+Cách xem: Supabase → **Table Editor** → chọn bảng bắt đầu bằng `xl_` (có nhãn *View*), lọc / sắp xếp, nút **Export → CSV** để mở bằng Excel. Tên cột là tên cột Excel viết thường (`ma_don`, `khoi_luong_g`…), giờ theo múi giờ Việt Nam.
+> Đây là bảng **chỉ xem**: muốn sửa dữ liệu phải sửa trong app (Supabase không ghi ngược lại). Chúng bảo mật tương đương bảng `bc_records`. Cần Postgres 15 trở lên (dự án Supabase mới đều đáp ứng).
 
 ## 3. Nâng cấp phiên bản mà không mất dữ liệu
 Dữ liệu nằm trên **Supabase** (và bản sao OneDrive), cùng bộ nhớ máy, tách riêng khỏi file chương trình, nên cập nhật code không xóa dữ liệu.
@@ -93,6 +122,7 @@ Dữ liệu nằm trên **Supabase** (và bản sao OneDrive), cùng bộ nhớ 
 6. Máy lỗi đăng nhập / muốn làm mới hoàn toàn (chỉ khi dữ liệu đã nằm trên Supabase): ổ khóa cạnh địa chỉ → **Cài đặt trang web** → **Xóa dữ liệu**, mở lại app. Xóa sẽ mất dữ liệu **chưa đồng bộ** của máy đó.
 
 ## 4. Tài khoản và vai trò
+Menu chính nằm **dọc bên trái** (máy tính, tablet). Trên điện thoại: bấm **☰** góc trái trên để mở menu bên trái (Admin, Điều phối); Tài xế và Kế toán có thanh menu ở dưới màn hình.
 Đăng nhập bằng **Mã NV + PIN** (có nút Hiện để xem PIN). App **tự ghi nhớ phiên đăng nhập** trên máy, chỉ hỏi lại khi bấm **Đăng xuất** hoặc khi PIN bị đổi.
 
 | Vai trò | Quyền chính |
@@ -123,7 +153,7 @@ App **tự quy đổi** địa chỉ cũ sang địa chỉ mới cho khách hàn
 6. **Đối soát**: theo tài xế và ngày — số đơn, giao thành công, số thùng, khối lượng (gram), tỷ lệ đúng hạn; bấm *Chốt kết quả*. (Đã bỏ thu hộ.)
 7. **Báo cáo**: tỷ lệ giao thành công, đúng hạn, giao sớm, thùng, khối lượng (gram), theo tài xế / tỉnh, lý do không giao được.
 
-**Lọc ngày nhanh** ở Tổng quan, Đơn giao, Chuyến giao, Ảnh giao, Đối soát, Báo cáo, Nhật ký, Việc của tôi: *Hôm qua · Hôm nay · Tuần này · Tháng này · Tùy chỉnh* (chọn từ–đến trong lịch).
+**Lọc ngày nhanh** ở Tổng quan, Đơn giao, Chuyến giao, Ảnh giao, Đối soát, Báo cáo, Nhật ký, Việc của tôi: *Hôm qua · Hôm nay · Tuần này · Tháng này · Tùy chỉnh* (chọn từ–đến trong lịch). Riêng màn hình của **tài xế** (*Việc của tôi*, *Lịch sử*) có thêm nút **Tất cả** để xem mọi ngày giao (chuyến mới nhất nằm trên cùng).
 
 **Tổng quan** hiển thị số liệu và tiến độ theo tài xế; chọn **tài xế** (hoặc bấm vào thẻ tài xế) để xem tất cả chuyến của người đó, lọc theo trạng thái và từ khóa, xem từng điểm giao. (Từ 2.1.0 bỏ mục “Hoạt động mới nhất” và cảnh báo PIN mặc định – lịch sử thao tác xem ở **Nhật ký**.)
 

@@ -60,13 +60,13 @@ const pageTitle = (t, right = '') => `<div class="sec-title"><h1>${t}</h1><div c
 // Bộ lọc ngày nhanh: hôm qua / hôm nay / tuần này / tháng này / tùy chỉnh (chọn trong lịch)
 const rangeOn = () => { const r = STATE.range; return r.preset === 'custom' ? [r.from <= r.to ? r.from : r.to, r.from <= r.to ? r.to : r.from] : presetRange(r.preset); };
 const inRange = d => { const [a, b] = rangeOn(); return !!d && d >= a && d <= b; };
-const rangeLabel = () => { const [a, b] = rangeOn(); return a === b ? `${wday(a)} ${fmtD(a)}` : `${fmtD(a)} – ${fmtD(b)}`; };
-function rangeBar(label = 'Khoảng ngày') {
+const rangeLabel = () => { if (STATE.range.preset === 'all') return 'Tất cả các ngày'; const [a, b] = rangeOn(); return a === b ? `${wday(a)} ${fmtD(a)}` : `${fmtD(a)} – ${fmtD(b)}`; };
+function rangeBar(label = 'Khoảng ngày', allowAll = false) {
   const r = STATE.range, [a, b] = rangeOn();
-  return `<div class="rw center mb"><div><div class="nn-label" style="margin-bottom:4px">${label}</div><div class="seg lg">${PRESETS.map(([p, l]) => `<button type="button" data-act="rangePreset" data-id="${p}" class="${r.preset === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    ${r.preset === 'custom' ? fld('Từ ngày', 'rfrom', r.from, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeFrom"' }) + fld('Đến ngày', 'rto', r.to, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeTo"' }) : `<span class="small muted" style="align-self:flex-end;padding-bottom:10px">${fmtD(a)}${a === b ? '' : ' – ' + fmtD(b)}</span>`}</div>`;
+  return `<div class="rw center mb"><div><div class="nn-label" style="margin-bottom:4px">${label}</div><div class="seg lg">${PRESETS.filter(([p]) => p !== 'all' || allowAll).map(([p, l]) => `<button type="button" data-act="rangePreset" data-id="${p}" class="${r.preset === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    ${r.preset === 'custom' ? fld('Từ ngày', 'rfrom', r.from, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeFrom"' }) + fld('Đến ngày', 'rto', r.to, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeTo"' }) : `<span class="small muted" style="align-self:flex-end;padding-bottom:10px">${r.preset === 'all' ? 'Tất cả các ngày giao' : fmtD(a) + (a === b ? '' : ' – ' + fmtD(b))}</span>`}</div>`;
 }
-ACT.rangePreset = p => { if (p === 'custom') { const [a, b] = rangeOn(); STATE.range = { preset: 'custom', from: a, to: b }; } else STATE.range = { preset: p, from: STATE.range.from, to: STATE.range.to }; STATE.plan = null; renderView(); };
+ACT.rangePreset = p => { if (p === 'custom') { const all = STATE.range.preset === 'all', [a, b] = all ? [today(), today()] : rangeOn(); STATE.range = { preset: 'custom', from: a, to: b }; } else STATE.range = { preset: p, from: STATE.range.from, to: STATE.range.to }; STATE.plan = null; renderView(); };
 CHG.rangeFrom = el => { STATE.range.from = el.value || today(); renderView(); };
 CHG.rangeTo = el => { STATE.range.to = el.value || today(); renderView(); };
 function pager(total, key, size = 50) {
@@ -106,7 +106,6 @@ async function boot() {
   ME = restoreSession();
   ME ? afterLogin(true) : renderLogin();
   registerSW(); checkAppUpdate(); setInterval(checkAppUpdate, 30 * 60 * 1000);
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
   setInterval(() => { if (ME && ['dash', 'mine'].includes(STATE.tab) && !$('.ov') && !isTyping()) refreshView(); }, 30000);
 }
 const isTyping = () => { const a = document.activeElement; return a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.closest('#view'); };
@@ -197,6 +196,7 @@ function renderLogin() {
         ${first ? alertBox('info', 'Lần đầu sử dụng', 'Đăng nhập bằng mã <b>ADMIN</b>, PIN <b>1234</b>, sau đó đổi PIN và thêm nhân sự trong Danh mục.') : ''}
         ${Cloud.enabled() ? (DB.users.length ? '' : alertBox('warning', 'Chưa tải được danh sách người dùng', `${esc(Cloud.lastErr || 'Đang tải dữ liệu công ty…')} ${btn('Thử lại', 'reload', '', 'secondary', 'sm')}`)) : ((window.BC_CONFIG || {}).url ? '' : alertBox('warning', 'Chưa cấu hình kết nối Supabase', 'Admin cần điền Project URL + Publishable key vào file config.js trên GitHub (xem HUONG_DAN.md mục 2.2).'))}
       </div>
+      <div id="inst-box" class="mt">${installBox()}</div>
       <p class="small muted" style="margin:var(--space-4) 0 0">${Cloud.enabled() ? 'Đang kết nối dữ liệu công ty' : 'Đang lưu dữ liệu trên máy này'} · Phiên bản ${APP_VERSION}</p>
     </div></div>
   </div>`;
@@ -215,7 +215,7 @@ ACT.login = async () => {
 };
 async function afterLogin(restored) {
   STATE.defPin = await usingDefaultPin();
-  renderShell(); Track.ensure();
+  renderShell(); Track.ensure(); showInstallBar();
 }
 ACT.logout = () => { Track.stop(); log('Đăng xuất', ME.id); ME = null; localStorage.removeItem(SESSION_KEY); closeModal(); renderLogin(); };
 ACT.reload = () => location.reload();
@@ -240,27 +240,37 @@ const TABS = [
   { id: 'settings', label: 'Cài đặt',      roles: ['admin', 'dieuphoi', 'taixe', 'ketoan'], fn: () => vSettings() },
 ];
 const myTabs = () => TABS.filter(t => t.roles.includes(ME.role));
+const MENU_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const useBottomNav = () => myTabs().length <= 5;   // ít mục (tài xế, kế toán): thanh dưới trên điện thoại; nhiều mục: ngăn kéo bên trái
 function renderShell() {
   if (!STATE.tab || !myTabs().some(t => t.id === STATE.tab)) STATE.tab = myTabs()[0].id;
+  const bn = useBottomNav();
   document.getElementById('app').innerHTML = `
   <div class="app-top">
-    <header class="nn-header" data-dept="kho">
+    <header class="nn-header ${bn ? '' : 'drawer'}" data-dept="kho">
+      <button class="menu-btn" data-act="openSide" aria-label="Mở menu">${MENU_ICON}</button>
       ${logoHTML()}
       <div class="nn-header-title"><span class="nn-header-dept">${ico('kho', 16)}<span class="t">KV</span></span><span class="nn-header-app">${APP_NAME}</span></div>
       <div class="nn-header-end"><span id="sync" class="sync"></span><button class="userchip" data-act="userMenu" aria-label="Tài khoản">${ico('user', 16)}<span class="nn-header-user" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ME.name)}</span></button></div>
     </header>
-    <nav class="tabs" id="tabs"></nav>
   </div>
-  <main id="view"></main>
+  <div class="shell ${bn ? 'bn' : ''}">
+    <aside class="side" id="side"><nav class="tabs" id="tabs" aria-label="Menu chính"></nav></aside>
+    <main id="view"></main>
+  </div>
+  <div class="side-ov" id="side-ov" data-act="closeSide"></div>
   <nav class="bnav" id="bnav"></nav>`;
   renderNav(); renderView(); updateSync();
   if (STATE.latest && STATE.latest.version !== APP_VERSION) showUpdateBar(`Có phiên bản mới ${STATE.latest.version} (đang dùng ${APP_VERSION}).`);
 }
 function renderNav() {
-  $('#tabs').innerHTML = myTabs().map(t => `<button data-act="tab" data-id="${t.id}" class="${t.id === STATE.tab ? 'act' : ''}">${ico(t.id, 18)}${t.label}</button>`).join('');
-  $('#bnav').innerHTML = myTabs().map(t => `<button data-act="tab" data-id="${t.id}" class="${t.id === STATE.tab ? 'act' : ''}">${ico(t.id, 22)}${t.label}</button>`).join('');
+  $('#tabs').innerHTML = myTabs().map(t => `<button data-act="tab" data-id="${t.id}" class="${t.id === STATE.tab ? 'act' : ''}">${ico(t.id, 20)}${t.label}</button>`).join('');
+  $('#bnav').innerHTML = useBottomNav() ? myTabs().map(t => `<button data-act="tab" data-id="${t.id}" class="${t.id === STATE.tab ? 'act' : ''}">${ico(t.id, 22)}${t.label}</button>`).join('') : '';
 }
-ACT.tab = id => { if (STATE.tab === 'map') mapStop(); STATE.tab = id; STATE.f = {}; STATE.pg = {}; renderNav(); renderView(); window.scrollTo(0, 0); };
+ACT.openSide = () => { $('#side')?.classList.add('open'); $('#side-ov')?.classList.add('open'); };
+ACT.closeSide = () => { $('#side')?.classList.remove('open'); $('#side-ov')?.classList.remove('open'); };
+const ALL_RANGE_TABS = ['mine', 'history'];
+ACT.tab = id => { ACT.closeSide(); if (STATE.tab === 'map') mapStop(); STATE.tab = id; if (STATE.range.preset === 'all' && !ALL_RANGE_TABS.includes(id)) STATE.range = { preset: 'today', from: today(), to: today() }; STATE.f = {}; STATE.pg = {}; renderNav(); renderView(); window.scrollTo(0, 0); };
 function renderView() {
   const t = TABS.find(x => x.id === STATE.tab), v = $('#view'); if (!v || !t) return;
   if (STATE.tab !== 'map' && window.__map) mapStop();
@@ -279,7 +289,7 @@ ACT.userMenu = () => {
     <ul class="list-mini"><li><span>Họ tên</span><b>${esc(ME.name)}</b></li><li><span>Mã NV</span><b class="nn-mono">${esc(ME.id)}</b></li><li><span>Vai trò</span><b>${ROLES[ME.role]}</b></li><li><span>Nhà máy · Bộ phận</span><b>${esc(ME.plant || '')} · ${esc(ME.dept || '')}</b></li></ul>
     <h3 class="mt2">Đổi PIN</h3>
     <div class="rw mt" id="pinf">${pinFld('PIN mới', 'p1')}${pinFld('Nhập lại PIN mới', 'p2')}</div>
-    <div class="rw mt">${btn('Đổi PIN', 'changePin', '', 'primary')}<span class="grow"></span>${installEvt ? btn('Cài app lên máy', 'install') : ''}${btn('Đăng xuất', 'logout', '', 'danger')}</div>
+    <div class="rw mt">${btn('Đổi PIN', 'changePin', '', 'primary')}<span class="grow"></span>${btn('Đăng xuất', 'logout', '', 'danger')}</div>
     <div class="mt">${alertBox('info', 'Cài app lên màn hình chính', installGuide())}</div>`);
 };
 ACT.changePin = async () => {
@@ -287,8 +297,41 @@ ACT.changePin = async () => {
   if (!/^\d{4,8}$/.test(f.p1)) return toast('PIN gồm 4–8 chữ số'); if (f.p1 !== f.p2) return toast('Hai lần nhập PIN không khớp');
   ME.pinHash = await hashPin(ME.id, f.p1); upsert('users', ME); saveSession(ME); STATE.defPin = false; log('Đổi PIN', ME.id); toast('Đã đổi PIN'); closeModal(); renderView();
 };
-ACT.install = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; closeModal(); };
-const installGuide = () => `<b>iPhone (Safari):</b> bấm nút Chia sẻ ⬆ → <b>Thêm vào MH chính</b>.<br><b>Android (Chrome):</b> bấm ⋮ → <b>Thêm vào màn hình chính / Cài đặt ứng dụng</b>.<br>App mở toàn màn hình, không có thanh địa chỉ.`;
+ACT.install = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; closeModal(); const bx = $('#instbar'); if (bx) bx.remove(); };
+/* ---------- Cài app lên màn hình chính (PWA) ---------- */
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Zalo|Instagram|Messenger|Line\/|MicroMessenger/i.test(navigator.userAgent || '');
+const isMobileUI = () => (navigator.maxTouchPoints > 0) && window.matchMedia('(max-width: 900px)').matches;
+function installSteps() {
+  if (isStandalone()) return '<b>App đã được cài</b> và đang chạy toàn màn hình, không có thanh địa chỉ.';
+  if (inAppBrowser()) return 'Bạn đang mở app bên trong <b>Zalo / Facebook / Messenger</b> nên <b>chưa cài được</b>. Bấm <b>⋮</b> hoặc <b>…</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari), rồi cài theo hướng dẫn. Hoặc bấm <b>Sao chép đường dẫn</b> bên dưới và dán vào Chrome / Safari.';
+  if (isIOS()) return `<b>iPhone / iPad:</b> mở bằng <b>Safari</b> (không dùng Zalo, Facebook). Bấm nút <b>Chia sẻ</b> ⬆ ở thanh dưới → kéo xuống chọn <b>Thêm vào MH chính</b> (Add to Home Screen) → bấm <b>Thêm</b>. Biểu tượng app xuất hiện trên màn hình chính, mở ra toàn màn hình.`;
+  if (installEvt) return '<b>Android / máy tính (Chrome, Edge):</b> bấm nút <b>Cài app ngay</b> bên dưới.';
+  return '<b>Android (Chrome):</b> bấm <b>⋮</b> (góc phải trên) → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b> → <b>Cài đặt</b>. Nếu chưa thấy mục này: mở bằng <b>Chrome</b> (không dùng trình duyệt trong Zalo, Facebook), chờ app tải xong rồi thử lại.<br><b>Máy tính (Chrome / Edge):</b> bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → <b>Cài đặt Giao hàng BC</b>.';
+}
+function installBox() {
+  if (isStandalone()) return '';
+  const btns = `${installEvt ? btn('Cài app ngay', 'install', '', 'primary', 'sm') : ''}${inAppBrowser() ? btn('Sao chép đường dẫn', 'copyLink', '', 'secondary', 'sm') : ''}`;
+  return alertBox('info', 'Cài app lên màn hình chính', `${installSteps()}${btns ? `<div class="rw mt">${btns}</div>` : ''}`);
+}
+const installGuide = () => installSteps() + (installEvt ? `<div class="mt">${btn('Cài app ngay', 'install', '', 'primary', 'sm')}</div>` : '');
+ACT.copyLink = async () => { const u = location.href.split('#')[0]; try { await navigator.clipboard.writeText(u); } catch { const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Đã sao chép đường dẫn – dán vào Chrome / Safari'); };
+ACT.installHelp = () => openModal('Cài app lên màn hình chính', `${installBox() || '<p>App đã được cài.</p>'}<p class="small muted mt">Sau khi cài, app mở toàn màn hình như app thật, không có thanh địa chỉ. Dữ liệu và đăng nhập được giữ nguyên.</p>`);
+ACT.hideInstall = () => { try { localStorage.setItem('bc_instHide', '1'); } catch {} const bx = $('#instbar'); if (bx) bx.remove(); };
+function showInstallBar() {
+  if ($('#instbar') || isStandalone() || !isMobileUI()) return;
+  try { if (localStorage.getItem('bc_instHide') === '1') return; } catch {}
+  const d = document.createElement('div'); d.id = 'instbar'; d.className = 'updbar';
+  d.innerHTML = `<span>Cài app lên màn hình chính để mở nhanh, toàn màn hình.</span>${btn('Cách cài', 'installHelp', '', 'secondary', 'sm')}${btn('Ẩn', 'hideInstall', '', 'secondary', 'sm')}`;
+  const top = $('.app-top'); top ? top.after(d) : document.body.prepend(d);
+}
+// Trình duyệt Android / máy tính báo “có thể cài app”: lưu lại để hiện nút Cài app ngay (đăng ký sớm để không lỡ sự kiện)
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e;
+  const bx = $('#inst-box'); if (bx) bx.innerHTML = installBox();
+});
+window.addEventListener('appinstalled', () => { installEvt = null; const bx = $('#instbar'); if (bx) bx.remove(); const lb = $('#inst-box'); if (lb) lb.innerHTML = ''; toast('Đã cài app lên máy'); });
 
 /* ---------- Hộp thoại ---------- */
 function openModal(title, html, wide = false) {

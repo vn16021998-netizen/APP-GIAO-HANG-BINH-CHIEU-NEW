@@ -8,15 +8,16 @@
    ===================================================================== */
 function vMine() {
   const [ra, rb] = rangeOn();
-  const ts = DB.trips.filter(t => t.driverId === ME.id && t.status !== 'huy' && (inRange(t.date) || (t.date < today() && t.status !== 'hoan_thanh' && rb >= today()))).sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+  const all = STATE.range.preset === 'all';
+  const ts = DB.trips.filter(t => t.driverId === ME.id && t.status !== 'huy' && (inRange(t.date) || (t.date < today() && t.status !== 'hoan_thanh' && rb >= today()))).sort((a, b) => (all ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)) || a.code.localeCompare(b.code));
   const os = ts.flatMap(tripOrders), ok = os.filter(o => OK_ST.includes(o.status));
   const tracking = Track.watchId != null;
   return `
   ${pageTitle('Việc của tôi')}
-  <div class="filters">${rangeBar('Ngày giao')}</div>
+  <div class="filters">${rangeBar('Ngày giao', true)}</div>
   ${Track.activeTrip() ? (tracking ? alertBox('success', 'Đang ghi hành trình', 'Vị trí của bạn được ghi lại và gửi về điều phối trong lúc chạy chuyến. Hãy giữ app mở và màn hình sáng.') : alertBox('warning', 'Chưa ghi được hành trình', 'Hãy cho phép app truy cập vị trí (GPS) để điều phối theo dõi chuyến.', btn('Bật lại', 'trackRetry', '', 'secondary', 'sm'))) : ''}
   <div class="kpis">${kpi('Điểm giao', num(os.length, 0))}${kpi('Đã giao TC', num(ok.length, 0))}${kpi('Còn lại', num(os.filter(o => !isDone(o)).length, 0))}${kpi('Khối lượng', gNum(os.reduce((s, o) => s + kgOf(o), 0)), 'g')}</div>
-  ${ts.length ? ts.map(tripCardDriver).join('') : '<div class="card empty mt">Chưa có chuyến nào được giao cho bạn trong khoảng ngày này.</div>'}`;
+  ${ts.length ? ts.map(tripCardDriver).join('') : `<div class="card empty mt">Chưa có chuyến nào được giao cho bạn${all ? '' : ' trong khoảng ngày này'}.</div>`}`;
 }
 ACT.trackRetry = () => { Track.stop(); Track.ensure(); setTimeout(renderView, 600); };
 function tripCardDriver(t) {
@@ -132,7 +133,7 @@ ACT.confirmFail = async code => {
 };
 function vHistory() {
   const os = DB.orders.filter(o => o.driverId === ME.id && inRange(o.date)).sort((a, b) => b.date.localeCompare(a.date) || (a.seq || 0) - (b.seq || 0)).slice(0, 300);
-  return `${pageTitle('Lịch sử giao hàng của tôi')}<div class="filters">${rangeBar('Ngày giao')}</div>
+  return `${pageTitle('Lịch sử giao hàng của tôi')}<div class="filters">${rangeBar('Ngày giao', true)}</div>
   ${tbl(['Ngày', 'Mã đơn', 'Khách', 'Hạn giao', 'Đến điểm', 'Giao TC', 'Trạng thái'], os.map(o => `<tr class="click" data-act="openOrder" data-id="${esc(o.code)}"><td>${fmtD(o.date)}</td><td class="nn-mono">${esc(o.code)}</td><td class="wrap">${esc(o.customerName)}</td><td>${dueTag(o)}</td><td>${fmtHM(o.tArrive)}</td><td>${fmtHM(o.tDelivered)}</td><td>${badge(OST, o.status)}</td></tr>`), { empty: 'Chưa có dữ liệu trong khoảng ngày này' })}`;
 }
 

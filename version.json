@@ -1,9 +1,11 @@
 {
-  "version": "3.0.1",
+  "version": "3.1.0",
   "date": "2026-12-04",
   "notes": [
-    "Nhân sự mới chỉ cần nhập mã nhân viên + PIN: đã gỡ bước “Kết nối dữ liệu công ty → dán Mã kết nối”",
-    "Sao lưu về OneDrive CÁ NHÂN (không dùng OneDrive công ty)",
+    "Cài app lên màn hình chính: icon mới, hướng dẫn ngay trên màn hình đăng nhập (iPhone/Android, báo khi mở trong Zalo/Facebook), thanh nhắc cài app",
+    "Menu chính nằm dọc bên trái (máy tính / tablet); điện thoại: ngăn kéo bên trái (nhiều mục) hoặc thanh dưới (tài xế, kế toán)",
+    "Tài xế: bộ lọc ngày có thêm “Tất cả” (Việc của tôi, Lịch sử)",
+    "Supabase: thêm các “bảng xem như Excel” (xl_don_hang, xl_chuyen_giao, xl_khach_hang… ) – chạy lại supabase-schema.sql",
     "Bản gọn chỉ chạy trên GitHub + Supabase: đã bỏ hẳn Google Sheet / Apps Script và công cụ chuyển dữ liệu",
     "Kết nối sẵn Supabase bằng file config.js: máy mới chỉ cần đăng nhập mã nhân viên + PIN",
     "Khối lượng hiển thị theo gram; tải trọng xe vẫn tính kg",
