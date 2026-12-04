@@ -1,5 +1,5 @@
 ﻿# =====================================================================
-# Cài đặt máy tính sao lưu OneDrive cho App giao hàng nhà Bình Chiểu
+# Cài đặt máy tính sao lưu về OneDrive CÁ NHÂN cho App giao hàng nhà Bình Chiểu
 # Chạy bằng cách bấm đúp CAI-DAT.bat (không cần quyền quản trị Windows).
 #   • Hỏi Project URL + Publishable key của Supabase, thư mục OneDrive
 #   • Chép script vào %LOCALAPPDATA%\GiaoHangBC-OneDrive
@@ -33,12 +33,14 @@ while (-not $key) {
   if ($key -like 'sb_secret_*') { Write-Host 'Đây là khóa BÍ MẬT – không dùng. Hãy dán Publishable key.' -ForegroundColor Red; $key = '' }
 }
 
-# Thư mục OneDrive (ưu tiên OneDrive công ty)
-$od = $env:OneDriveCommercial; if (-not $od) { $od = $env:OneDrive }
+# Thư mục OneDrive CÁ NHÂN (không dùng OneDrive công ty / OneDrive - <tên công ty>)
+$od = $env:OneDriveConsumer
+if (-not $od -and $env:OneDrive -and ($env:OneDrive -notmatch 'OneDrive - ')) { $od = $env:OneDrive }
 $defDir = if ($old) { $old.ThuMuc } elseif ($od) { Join-Path $od 'GiaoHang-BinhChieu' } else { '' }
-if (-not $od) { Write-Host 'Chưa thấy OneDrive trên máy này. Hãy cài / đăng nhập OneDrive trước, hoặc gõ đường dẫn thư mục OneDrive.' -ForegroundColor Yellow }
+if (-not $od) { Write-Host 'Chưa thấy OneDrive CÁ NHÂN trên máy này. Hãy đăng nhập OneDrive bằng tài khoản cá nhân, hoặc gõ đường dẫn thư mục trong OneDrive cá nhân (vd C:\Users\Ten\OneDrive\GiaoHang-BinhChieu).' -ForegroundColor Yellow }
 $dir = ''
-while (-not $dir) { $dir = Hoi '3) Thư mục lưu trong OneDrive' $defDir }
+while (-not $dir) { $dir = Hoi '3) Thư mục lưu trong OneDrive cá nhân' $defDir }
+if ($dir -match 'OneDrive - ') { Write-Host 'Đường dẫn này là OneDrive CÔNG TY, không phải OneDrive cá nhân. Chạy lại và chọn thư mục trong OneDrive cá nhân.' -ForegroundColor Red; Read-Host 'Bấm Enter để thoát'; exit 1 }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 # Kiểm tra kết nối

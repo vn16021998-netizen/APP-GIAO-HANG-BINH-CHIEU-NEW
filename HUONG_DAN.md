@@ -39,9 +39,9 @@ window.BC_CONFIG = {
   key: 'sb_publishable_…'
 };
 ```
-Máy **mới** mở app sẽ tự nối Supabase; người dùng chỉ đăng nhập mã nhân viên + PIN. Nếu Supabase còn trống, máy đầu tiên tự tạo tài khoản **ADMIN / PIN 1234** (đổi PIN ngay). Máy đã có dữ liệu thật (đơn, khách…) mà chưa nối đám mây thì **không** tự nối (tránh ghi đè): nối ở **Quản trị → Kết nối Supabase**, ô URL/key đã điền sẵn từ `config.js`.
+Máy **mới** / nhân sự mới mở app là tự nối Supabase và tải đầy đủ dữ liệu; chỉ cần nhập **mã nhân viên + PIN**, không phải dán mã gì. Nếu Supabase còn trống, máy đầu tiên tự tạo tài khoản **ADMIN / PIN 1234** (đổi PIN ngay). Máy đã có dữ liệu thật (đơn, khách…) mà chưa nối đám mây thì **không** tự nối (tránh ghi đè): nối ở **Quản trị → Kết nối Supabase**, ô URL/key đã điền sẵn từ `config.js`.
 
-> ⚠️ Repo GitHub Pages miễn phí là **công khai**: URL + key trong `config.js` ai cũng thấy được, và đọc/ghi được dữ liệu công ty. Chỉ dùng nếu bạn chấp nhận rủi ro, hoặc repo là **private**. Muốn kín hơn: để trống `config.js`, nối ở Quản trị rồi gửi **Mã kết nối** (Quản trị → *Mã kết nối cho máy khác*) cho từng nhân sự.
+> ⚠️ Repo GitHub Pages miễn phí là **công khai**: URL + key trong `config.js` ai cũng thấy được, và đọc/ghi được dữ liệu công ty. Chỉ dùng nếu bạn chấp nhận rủi ro, hoặc repo là **private**. Muốn kín hơn: dùng repo **private** (GitHub trả phí).
 
 ### 2.3 Đưa app lên GitHub Pages
 1. Tạo repository trên GitHub. Vào **Add file → Upload files**, kéo **toàn bộ file và thư mục bên trong thư mục này** lên (không phải bản thân thư mục), **Commit changes**. File `.gitignore` đã loại sẵn `DỮ LIỆU/` và `onedrive-sync/cau-hinh.json`.
@@ -63,9 +63,9 @@ Gói Free tự **tạm dừng dự án sau 7 ngày không có hoạt động** (
 Xem nhịp gần nhất: **Quản trị → Kiểm tra dung lượng Supabase**. Nếu vẫn bị dừng: supabase.com → chọn dự án → **Restore project** (dữ liệu không mất).
 
 ### 2.5 Sao lưu Supabase về OneDrive (máy tính văn phòng)
-Dùng **1 máy Windows có cài OneDrive** (đăng nhập OneDrive công ty) làm cầu nối. Máy cần bật vào giờ làm việc; tắt máy thì lần bật sau tự chạy bù.
+Dùng **1 máy Windows có cài OneDrive** (đăng nhập **OneDrive cá nhân** của bạn, tài khoản cá nhân như Outlook/Hotmail, không phải OneDrive công ty) làm cầu nối. Máy cần bật vào giờ làm việc; tắt máy thì lần bật sau tự chạy bù.
 1. Chép thư mục `onedrive-sync` sang máy đó (tải ZIP từ GitHub, USB hoặc Zalo).
-2. Bấm đúp **`CAI-DAT.bat`** (SmartScreen cảnh báo: *More info → Run anyway*) → gõ **Project URL**, **Publishable key**, chọn thư mục OneDrive (mặc định `OneDrive - <công ty>\GiaoHang-BinhChieu`). Không cần quyền quản trị Windows.
+2. Bấm đúp **`CAI-DAT.bat`** (SmartScreen cảnh báo: *More info → Run anyway*) → gõ **Project URL**, **Publishable key**, chọn thư mục OneDrive (mặc định `C:\Users\<tên>\OneDrive\GiaoHang-BinhChieu`, trong OneDrive cá nhân). Không cần quyền quản trị Windows.
 3. App tự chạy thử lần đầu rồi mở thư mục. Từ nay tự chạy **12:00, 17:30 mỗi ngày** và **5 phút sau khi đăng nhập Windows** (Task Scheduler: *GiaoHangBC - Sao luu OneDrive*). Chạy ngay: bấm đúp **`CHAY-NGAY.bat`**.
 
 | Mục trong thư mục OneDrive | Nội dung |
@@ -81,7 +81,7 @@ Script **chỉ đọc** Supabase, không xóa gì. Đổi URL/key: chạy lại 
 Vào **Excel In/Out → Nhập danh mục khách hàng / địa chỉ giao**, chọn **cùng lúc 2 file**: “Hạn mức giao hàng từng khách hàng.xlsx” và “Địa chỉ giao hàng.xlsx”, bấm **Nhập vào danh mục**. App tự bỏ các mã nhân viên, lấy tỉnh và quận/huyện từ địa chỉ, lấy hạn mức giao hàng (ngày), kênh bán hàng, khu vực, và gộp nhiều địa chỉ giao của một khách. Dữ liệu tự lưu lên Supabase, các máy khác thấy ngay.
 
 ### 2.7 Máy mới / nhân sự mới
-Mở địa chỉ app trên điện thoại (Chrome/Safari), **Thêm vào màn hình chính**, đăng nhập mã nhân viên + PIN. Nếu `config.js` để trống, nhân sự vào màn hình đăng nhập → **Kết nối dữ liệu công ty** → dán Mã kết nối do Admin gửi.
+Admin thêm nhân sự ở **Danh mục → Người dùng** và cấp PIN. Nhân sự mở địa chỉ app trên điện thoại (Chrome/Safari), **Thêm vào màn hình chính**, nhập **mã nhân viên + PIN** là thấy đầy đủ dữ liệu. Không cần bước kết nối nào khác (nhờ `config.js` đã điền sẵn).
 
 ## 3. Nâng cấp phiên bản mà không mất dữ liệu
 Dữ liệu nằm trên **Supabase** (và bản sao OneDrive), cùng bộ nhớ máy, tách riêng khỏi file chương trình, nên cập nhật code không xóa dữ liệu.

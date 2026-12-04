@@ -195,7 +195,7 @@ function renderLogin() {
         <label class="nn-field full"><span class="nn-label">Mã PIN</span><span class="nn-input-wrap nn-input-lg pw"><input class="nn-input" id="lg-pin" type="password" inputmode="numeric" autocomplete="current-password" onkeydown="if(event.key==='Enter')ACT.login()"><button type="button" class="eye" data-act="togglePw">Hiện</button></span></label>
         ${btn('Đăng nhập', 'login', '', 'primary', 'lg', 'style="width:100%"')}
         ${first ? alertBox('info', 'Lần đầu sử dụng', 'Đăng nhập bằng mã <b>ADMIN</b>, PIN <b>1234</b>, sau đó đổi PIN và thêm nhân sự trong Danh mục.') : ''}
-        ${Cloud.enabled() ? (DB.users.length ? '' : alertBox('warning', 'Chưa tải được danh sách người dùng', `${esc(Cloud.lastErr || 'Đang tải dữ liệu công ty…')} ${btn('Thử lại', 'reload', '', 'secondary', 'sm')}`)) : ((window.BC_CONFIG || {}).url ? '' : btn(`${ico('cloud')} Kết nối dữ liệu công ty (dán mã kết nối)`, 'connectLogin', '', 'secondary', 'md', 'style="width:100%"'))}
+        ${Cloud.enabled() ? (DB.users.length ? '' : alertBox('warning', 'Chưa tải được danh sách người dùng', `${esc(Cloud.lastErr || 'Đang tải dữ liệu công ty…')} ${btn('Thử lại', 'reload', '', 'secondary', 'sm')}`)) : ((window.BC_CONFIG || {}).url ? '' : alertBox('warning', 'Chưa cấu hình kết nối Supabase', 'Admin cần điền Project URL + Publishable key vào file config.js trên GitHub (xem HUONG_DAN.md mục 2.2).'))}
       </div>
       <p class="small muted" style="margin:var(--space-4) 0 0">${Cloud.enabled() ? 'Đang kết nối dữ liệu công ty' : 'Đang lưu dữ liệu trên máy này'} · Phiên bản ${APP_VERSION}</p>
     </div></div>
@@ -219,23 +219,6 @@ async function afterLogin(restored) {
 }
 ACT.logout = () => { Track.stop(); log('Đăng xuất', ME.id); ME = null; localStorage.removeItem(SESSION_KEY); closeModal(); renderLogin(); };
 ACT.reload = () => location.reload();
-ACT.connectLogin = () => openModal('Kết nối dữ liệu công ty', `<p class="small muted">Dán “mã kết nối” do Admin gửi (bắt đầu bằng BC1:).</p>
-  <label class="nn-field full"><span class="nn-input-wrap tall"><textarea class="nn-textarea" id="cc-in" placeholder="BC1:…" style="min-height:110px"></textarea></span></label><div class="mt">${btn('Kết nối', 'applyCode', '', 'primary', 'lg', 'style="width:100%"')}</div>`);
-ACT.applyCode = async () => {
-  const v = ($('#cc-in').value || '').trim(); let c;
-  try { if (!v.startsWith('BC1:')) throw 0; c = JSON.parse(decodeURIComponent(escape(atob(v.slice(4))))); } catch { return toast('Mã kết nối không hợp lệ'); }
-  if (!c || !c.url || !c.key || isSecretKey(c.key)) return toast('Mã kết nối không hợp lệ hoặc chứa khóa bí mật');
-  if (!confirm('Dữ liệu trên máy này sẽ được thay bằng dữ liệu của công ty trên đám mây. Tiếp tục?')) return;
-  const old = Cloud.cfg; Cloud.cfg = Object.assign({}, c, { enabled: true });
-  try { await Cloud.test(); } catch (e) { Cloud.cfg = old; return toast('Không kết nối được: ' + e.message, 6000); }
-  closeModal(); toast('Đang tải dữ liệu công ty…', 4000);
-  await wipeLocalData(); Cloud.saveCfg(Cloud.cfg); Cloud.lastPull = '1970-01-01T00:00:00Z';
-  await Cloud.pull(); Cloud.start();
-  if (Cloud.status === 'err') toast(Cloud.lastErr, 6000); else toast(`Đã kết nối · ${num(DB.users.length, 0)} nhân sự, ${num(DB.customers.length, 0)} khách hàng, ${num(DB.orders.length, 0)} đơn`);
-  ME = ME && byId('users', ME.id);
-  if (!ME) { localStorage.removeItem(SESSION_KEY); renderLogin(); } else { log('Kết nối đám mây', 'cloud', 'Bằng mã kết nối'); afterLogin(); }
-};
-
 /* ---------- Khung app ---------- */
 const TABS = [
   { id: 'dash',     label: 'Tổng quan',    roles: ['admin', 'dieuphoi', 'ketoan'], fn: () => vDash() },

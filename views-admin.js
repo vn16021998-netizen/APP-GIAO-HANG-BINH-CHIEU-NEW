@@ -298,7 +298,7 @@ function cloudCard() {
       ${fsel('Trạng thái', 'enabled', [['1', 'Bật đồng bộ'], ['0', 'Tắt (chỉ lưu máy này)']], c.enabled ? '1' : '0', { cls: 'narrow' })}
       ${fld('Project URL', 'url', c.url || pre.url || '', { cls: 'full', ph: 'https://xxxx.supabase.co', msg: 'Supabase → Project Settings → Data API' })}${fld('Publishable key (hoặc anon key)', 'key', c.key || pre.key || '', { cls: 'full', ph: 'sb_publishable_… hoặc eyJhbGciOi…', msg: 'Supabase → Project Settings → API Keys. Không dùng secret key / service_role' })}
     </div>
-    <div class="rw center mt">${btn('Kiểm tra kết nối', 'testCloud')}${btn(`${ico('save')} Lưu & kết nối`, 'saveCloud', '', 'primary')}${btn(`${ico('up', 16)} Đẩy toàn bộ dữ liệu + ảnh lên`, 'pushAll')}${Cloud.enabled() ? btn('Mã kết nối cho máy khác', 'showCode') : ''}</div>
+    <div class="rw center mt">${btn('Kiểm tra kết nối', 'testCloud')}${btn(`${ico('save')} Lưu & kết nối`, 'saveCloud', '', 'primary')}${btn(`${ico('up', 16)} Đẩy toàn bộ dữ liệu + ảnh lên`, 'pushAll')}</div>
     ${Cloud.lastErr ? `<div class="mt">${alertBox('danger', '', esc(Cloud.lastErr))}</div>` : ''}</div>`;
 }
 function retentionCard() {
@@ -353,10 +353,6 @@ ACT.pushAll = async () => {
   if (!confirm('Đẩy toàn bộ dữ liệu và ảnh trên máy này lên đám mây?\nDanh mục khách hàng lớn có thể mất vài phút.')) return;
   toast('Đang đẩy dữ liệu, vui lòng chờ…', 5000); await Cloud.pushAll(); toast(Cloud.status === 'err' ? Cloud.lastErr : 'Đã đẩy xong', 5000); updateSync();
 };
-const encodeCfg = c => 'BC1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ provider: 'supabase', url: c.url, key: c.key }))));
-ACT.showCode = () => openModal('Mã kết nối cho máy khác', `<p class="small muted">Gửi mã này cho tài xế / nhân viên (Zalo nội bộ). Trên máy họ: màn hình đăng nhập → “Kết nối dữ liệu công ty” → dán mã. Không chia sẻ ra ngoài.</p>
-  <label class="nn-field full"><span class="nn-input-wrap tall"><textarea class="nn-textarea" id="cc-out" readonly style="min-height:110px">${esc(encodeCfg(Cloud.cfg))}</textarea></span></label><div class="mt">${btn('Sao chép', 'copyCode', '', 'primary')}</div>`);
-ACT.copyCode = async () => { const t = $('#cc-out'); t.select(); try { await navigator.clipboard.writeText(t.value); } catch { document.execCommand('copy'); } toast('Đã sao chép mã kết nối'); };
 // Admin xác nhận: app chỉ giữ dữ liệu N tháng gần nhất; Supabase + OneDrive giữ toàn bộ làm kho lưu trữ
 ACT.purgeOld = async () => {
   if (!isAdmin()) return;
@@ -387,7 +383,6 @@ function vSettings() {
     <p class="small muted mt">App tự ghi nhớ đăng nhập trên máy này, chỉ hỏi lại khi bạn bấm “Đăng xuất” hoặc PIN bị đổi.</p></div>
   ${ME.role === 'taixe' ? `<div class="card"><h3 class="mb">Định vị GPS</h3><p class="small muted">App ghi hành trình khi chuyến đang chạy (lên hàng → về kho). Cần cho phép truy cập vị trí cho trình duyệt / app.</p><div class="rw">${btn('Kiểm tra GPS', 'testGPS')}</div></div>` : ''}
   <div class="card"><h3 class="mb">Phiên bản</h3><p class="small muted">Phiên bản ${APP_VERSION} · ${Cloud.enabled() ? `đang đồng bộ qua Supabase` : 'dữ liệu lưu trên máy này'}</p><div class="rw">${btn('Kiểm tra bản mới', 'checkUpdate')}</div></div>
-  ${!Cloud.enabled() && !isAdmin() ? `<div class="card"><h3 class="mb">Kết nối dữ liệu công ty</h3><p class="small muted">Xin Admin “mã kết nối” rồi dán vào đây.</p>${btn('Dán mã kết nối', 'connectLogin', '', 'primary')}</div>` : ''}
   ${isAdmin() ? `<div class="card"><p class="small muted" style="margin:0">Thông số điều phối, đồng bộ đám mây, dung lượng, lưu trữ và sao lưu nằm ở mục <a href="#" data-act="tab" data-id="admin">Quản trị</a>.</p></div>` : ''}
   <p class="small muted mt">${APP_NAME}</p>`;
 }
