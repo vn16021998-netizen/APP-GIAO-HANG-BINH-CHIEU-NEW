@@ -1,0 +1,12 @@
+{
+  "version": "3.0.0",
+  "date": "2026-12-04",
+  "notes": [
+    "Bản gọn chỉ chạy trên GitHub + Supabase: đã bỏ hẳn Google Sheet / Apps Script và công cụ chuyển dữ liệu",
+    "Kết nối sẵn Supabase bằng file config.js: máy mới chỉ cần đăng nhập mã nhân viên + PIN",
+    "Khối lượng hiển thị theo gram; tải trọng xe vẫn tính kg",
+    "Ảnh giao hàng lưu ở Supabase Storage; chống Supabase tự tạm dừng: GitHub Actions + máy tính OneDrive + mỗi máy mở app",
+    "Máy tính văn phòng tự sao lưu dữ liệu (Excel) và ảnh về OneDrive mỗi ngày",
+    "Danh mục khách hàng nạp bằng Excel In/Out (không còn nạp từ file mẫu)"
+  ]
+}

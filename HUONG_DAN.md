@@ -1,0 +1,181 @@
+# App quản lý công việc giao hàng của tài xế nhà Bình Chiểu
+
+Phiên bản **3.0.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
+
+**Chạy hoàn toàn trên GitHub Pages + Supabase** (không dùng Google Sheet / Apps Script nữa). Dữ liệu và ảnh nằm trên **Supabase**; một máy tính văn phòng tự sao lưu về **OneDrive** mỗi ngày. Khối lượng hàng hiển thị theo **gram**; tải trọng xe tính **kg**.
+
+**Giai đoạn 1** giao hàng trong khu vực TP.HCM, Bình Dương, Đồng Nai, Long An, Tây Ninh (theo địa giới mới: **TP. Hồ Chí Minh**, **Đồng Nai**, **Tây Ninh**). Khi nhập Excel, đơn ngoài khu vực này được cảnh báo riêng.
+Điều phối giao việc → tài xế nhận việc, check-in, chụp ảnh → Admin xác nhận cuối → đối soát → báo cáo, kèm theo dõi hành trình trên bản đồ.
+
+## 1. Các file trong thư mục
+
+| File | Vai trò |
+|---|---|
+| `index.html` | Khung trang, giao diện NutriNest (bộ phận Kho vận), khai báo PWA |
+| `config.js` | **Điền sẵn Project URL + Publishable key của Supabase** để máy mới chỉ cần đăng nhập |
+| `geo.js` | Tỉnh/thành, quận/huyện cũ, bảng phường/xã mới (từ 01/7/2025), quy đổi địa chỉ, tọa độ ước lượng |
+| `core.js` | Lưu trữ, đồng bộ Supabase, thuật toán tuyến, chuẩn Excel |
+| `app.js`, `views-ops.js`, `views-field.js`, `views-admin.js` | Các màn hình |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Cài lên màn hình chính, chạy toàn màn hình, mở được khi mất mạng |
+| `version.json` | Số phiên bản mới nhất, để app báo “Có phiên bản mới” |
+| `supabase-schema.sql` | Cài Supabase: bảng dữ liệu, kho ảnh, nhịp giữ hoạt động, xem dung lượng |
+| `.github/workflows/supabase-giu-hoat-dong.yml` | GitHub tự “đánh thức” Supabase 2 ngày/lần (chống tự tạm dừng sau 7 ngày) |
+| `onedrive-sync/` | Bộ cài cho **máy tính văn phòng**: tự chép dữ liệu (Excel) + ảnh từ Supabase về OneDrive mỗi ngày |
+
+## 2. Cài đặt lần đầu (làm một lần, khoảng 45–60 phút)
+
+### 2.1 Tạo dự án Supabase
+1. Vào **supabase.com** → *Start your project* → đăng nhập (nên dùng email công ty) → **New project**.
+2. Đặt tên (vd `giaohang-binhchieu`), *Database Password* (ghi lại, cất kỹ), **Region: Southeast Asia (Singapore)**, gói **Free**. Phần *Data access*: để mặc định (Enable Data API: tích). Bấm **Create new project**, chờ 1–2 phút.
+3. Menu trái → **SQL Editor** → *New query* → mở file `supabase-schema.sql` bằng Notepad, chép **toàn bộ** dán vào → **Run**. Thấy *Success. No rows returned* là xong (chạy lại nhiều lần vẫn an toàn).
+4. Lấy 2 thông tin: **Project Settings → Data API** → *Project URL* (dạng `https://abcd1234.supabase.co`); **Project Settings → API Keys** → **Publishable key** (`sb_publishable_…`; dự án cũ dùng *anon public* `eyJ…`).
+   ⚠️ **Không** dùng *Secret key* / *service_role*.
+
+### 2.2 Điền kết nối vào `config.js`
+Mở `config.js`, điền đúng 2 dòng cuối (giữ dấu nháy đơn, dấu phẩy sau dòng `url`):
+```js
+window.BC_CONFIG = {
+  url: 'https://abcd1234.supabase.co',
+  key: 'sb_publishable_…'
+};
+```
+Máy **mới** mở app sẽ tự nối Supabase; người dùng chỉ đăng nhập mã nhân viên + PIN. Nếu Supabase còn trống, máy đầu tiên tự tạo tài khoản **ADMIN / PIN 1234** (đổi PIN ngay). Máy đã có dữ liệu thật (đơn, khách…) mà chưa nối đám mây thì **không** tự nối (tránh ghi đè): nối ở **Quản trị → Kết nối Supabase**, ô URL/key đã điền sẵn từ `config.js`.
+
+> ⚠️ Repo GitHub Pages miễn phí là **công khai**: URL + key trong `config.js` ai cũng thấy được, và đọc/ghi được dữ liệu công ty. Chỉ dùng nếu bạn chấp nhận rủi ro, hoặc repo là **private**. Muốn kín hơn: để trống `config.js`, nối ở Quản trị rồi gửi **Mã kết nối** (Quản trị → *Mã kết nối cho máy khác*) cho từng nhân sự.
+
+### 2.3 Đưa app lên GitHub Pages
+1. Tạo repository trên GitHub. Vào **Add file → Upload files**, kéo **toàn bộ file và thư mục bên trong thư mục này** lên (không phải bản thân thư mục), **Commit changes**. File `.gitignore` đã loại sẵn `DỮ LIỆU/` và `onedrive-sync/cau-hinh.json`.
+2. Tạo tay file chống tạm dừng (thư mục ẩn nên kéo thả hay bị sót): **Add file → Create new file**, gõ tên `.github/workflows/supabase-giu-hoat-dong.yml`, dán nội dung file cùng tên, **Commit changes**.
+3. **Settings → Pages** → *Deploy from a branch* → nhánh `main`, thư mục `/ (root)` → Save. Sau 1–2 phút app chạy ở `https://<tài-khoản>.github.io/<tên-repo>/`.
+4. Nếu repo đã có bản cũ: tải đè các file, và xóa thư mục `google-apps-script` cùng `data` trên GitHub (không còn dùng).
+5. Mở app, đăng nhập **ADMIN / 1234**, **đổi PIN ngay**, rồi thêm nhân sự ở **Danh mục → Người dùng**.
+
+> **Không đưa danh sách khách hàng lên GitHub** (repo công khai). Danh mục khách hàng, địa chỉ nạp bằng Excel (mục 2.6) và nằm trong Supabase.
+
+### 2.4 Chống Supabase tự tạm dừng sau 7 ngày
+Gói Free tự **tạm dừng dự án sau 7 ngày không có hoạt động** (vd nghỉ Tết). Có 3 lớp chống:
+1. **GitHub Actions** (máy chủ GitHub, không cần máy nào bật) gửi nhịp 2 ngày/lần. Cài một lần:
+   - Repo → **Settings → Secrets and variables → Actions → New repository secret**: tạo `SUPABASE_URL` (= Project URL, chỉ gồm địa chỉ, không có `/rest/v1`, không dấu cách) và `SUPABASE_KEY` (= Publishable key).
+   - Tab **Actions** → *Giữ Supabase hoạt động* → **Run workflow**. Thấy ✓ xanh là được; ✗ đỏ thì mở dòng chạy → bước *Gửi nhịp tới Supabase* xem `HTTP …` (000/404 = sai URL, 401/403 = sai key).
+2. **Máy tính sao lưu OneDrive** (mục 2.5) gửi nhịp mỗi lần chạy.
+3. **Mỗi máy mở app** gửi 1 nhịp mỗi ngày.
+
+Xem nhịp gần nhất: **Quản trị → Kiểm tra dung lượng Supabase**. Nếu vẫn bị dừng: supabase.com → chọn dự án → **Restore project** (dữ liệu không mất).
+
+### 2.5 Sao lưu Supabase về OneDrive (máy tính văn phòng)
+Dùng **1 máy Windows có cài OneDrive** (đăng nhập OneDrive công ty) làm cầu nối. Máy cần bật vào giờ làm việc; tắt máy thì lần bật sau tự chạy bù.
+1. Chép thư mục `onedrive-sync` sang máy đó (tải ZIP từ GitHub, USB hoặc Zalo).
+2. Bấm đúp **`CAI-DAT.bat`** (SmartScreen cảnh báo: *More info → Run anyway*) → gõ **Project URL**, **Publishable key**, chọn thư mục OneDrive (mặc định `OneDrive - <công ty>\GiaoHang-BinhChieu`). Không cần quyền quản trị Windows.
+3. App tự chạy thử lần đầu rồi mở thư mục. Từ nay tự chạy **12:00, 17:30 mỗi ngày** và **5 phút sau khi đăng nhập Windows** (Task Scheduler: *GiaoHangBC - Sao luu OneDrive*). Chạy ngay: bấm đúp **`CHAY-NGAY.bat`**.
+
+| Mục trong thư mục OneDrive | Nội dung |
+|---|---|
+| `DuLieu_GiaoHang.xlsx` | Toàn bộ dữ liệu, ghi đè mỗi lần: DON_HANG (gram), CHUYEN_GIAO, KHACH_HANG, DIA_CHI_GIAO, XE, NHAN_SU (không PIN), DOI_SOAT, NHAT_KY, ANH, THONG_TIN. **Chỉ để xem**, muốn chỉnh thì “Lưu thành” file khác. |
+| `Luu-tru-theo-thang\DuLieu_yyyy-mm.xlsx` | Bản chốt mỗi tháng, giữ mãi |
+| `Anh\<tháng>\<ngày>\<mã đơn>_<loại>_<mã ảnh>.jpg` | Toàn bộ ảnh giao hàng |
+| `_he-thong\` | `du-lieu.json`, `nhat-ky.txt`, `lan-chay-cuoi.txt` – **không xóa** |
+
+Script **chỉ đọc** Supabase, không xóa gì. Đổi URL/key: chạy lại `CAI-DAT.bat`. Gỡ: *Task Scheduler* → xóa tác vụ *GiaoHangBC - Sao luu OneDrive*.
+
+### 2.6 Nạp danh mục khách hàng, địa chỉ từ Excel
+Vào **Excel In/Out → Nhập danh mục khách hàng / địa chỉ giao**, chọn **cùng lúc 2 file**: “Hạn mức giao hàng từng khách hàng.xlsx” và “Địa chỉ giao hàng.xlsx”, bấm **Nhập vào danh mục**. App tự bỏ các mã nhân viên, lấy tỉnh và quận/huyện từ địa chỉ, lấy hạn mức giao hàng (ngày), kênh bán hàng, khu vực, và gộp nhiều địa chỉ giao của một khách. Dữ liệu tự lưu lên Supabase, các máy khác thấy ngay.
+
+### 2.7 Máy mới / nhân sự mới
+Mở địa chỉ app trên điện thoại (Chrome/Safari), **Thêm vào màn hình chính**, đăng nhập mã nhân viên + PIN. Nếu `config.js` để trống, nhân sự vào màn hình đăng nhập → **Kết nối dữ liệu công ty** → dán Mã kết nối do Admin gửi.
+
+## 3. Nâng cấp phiên bản mà không mất dữ liệu
+Dữ liệu nằm trên **Supabase** (và bản sao OneDrive), cùng bộ nhớ máy, tách riêng khỏi file chương trình, nên cập nhật code không xóa dữ liệu.
+1. (Khuyến nghị) **Quản trị → Phiên bản & sao lưu → Sao lưu dữ liệu (JSON)**.
+2. Tải file mới lên đè trên GitHub. Khi phát hành bản mới, đổi số phiên bản ở cả `APP_VERSION` trong `core.js` và `version.json`, đổi tên cache trong `sw.js`. Nếu `supabase-schema.sql` đổi: dán lại vào SQL Editor, Run.
+3. **Đợi tab Actions của repo có ✓ xanh** (1–2 phút). Điện thoại mở app có mạng sẽ hiện thanh vàng **“Có phiên bản mới – Cập nhật ngay”**, bấm là xong. Không thấy: đóng hẳn app rồi mở lại, hoặc chờ 10 phút (bộ nhớ đệm GitHub Pages).
+4. Nếu cấu trúc dữ liệu đổi (`SCHEMA_VERSION` tăng), app tự chuyển dữ liệu cũ ở lần mở đầu tiên.
+5. Có sự cố: **Khôi phục từ file sao lưu**.
+6. Máy lỗi đăng nhập / muốn làm mới hoàn toàn (chỉ khi dữ liệu đã nằm trên Supabase): ổ khóa cạnh địa chỉ → **Cài đặt trang web** → **Xóa dữ liệu**, mở lại app. Xóa sẽ mất dữ liệu **chưa đồng bộ** của máy đó.
+
+## 4. Tài khoản và vai trò
+Đăng nhập bằng **Mã NV + PIN** (có nút Hiện để xem PIN). App **tự ghi nhớ phiên đăng nhập** trên máy, chỉ hỏi lại khi bấm **Đăng xuất** hoặc khi PIN bị đổi.
+
+| Vai trò | Quyền chính |
+|---|---|
+| Admin | Toàn quyền, **người xác nhận cuối cùng**, quản trị, nhật ký |
+| Điều phối | Tạo / nhập đơn, giao việc, chuyến, **bản đồ theo dõi**, danh mục, ảnh |
+| Tài xế | Chỉ thấy việc của mình: nhận chuyến, check-in, chụp ảnh |
+| Kế toán | Đối soát, báo cáo, xuất Excel |
+
+**Danh mục → Người dùng**: bảng Mã NV, Họ tên, Vai trò, Nhà máy, Bộ phận, Tài khoản (*Chưa cấp* / *Có PIN*), Trạng thái. Thêm nhân sự, sửa mọi trường (kể cả **Mã NV**; đổi mã thì app tự cập nhật các chuyến, đơn liên quan và phải cấp lại PIN), bấm **Cấp PIN / Đổi PIN** (nhập 2 lần để xác nhận). Gõ biển số xe mới ở ô “Xe mặc định” thì xe tự được thêm vào danh mục.
+
+## 4b. Địa chỉ mới (sắp xếp đơn vị hành chính từ 01/7/2025)
+App **tự quy đổi** địa chỉ cũ sang địa chỉ mới cho khách hàng và đơn giao, không cần sửa file Excel:
+- **Tỉnh/thành mới**: Bình Dương (và Bà Rịa - Vũng Tàu) → **TP. Hồ Chí Minh**; Long An → **Tây Ninh**; Bình Phước → **Đồng Nai**.
+- **Phường/xã mới**: nhận ra phường cũ trong địa chỉ (vd “P. Tân Phước Khánh, Tân Uyên, Bình Dương” → “Phường Tân Khánh, TP. Hồ Chí Minh”; “P.4, Q.3” → “Phường Bàn Cờ”). Địa chỉ đã ghi theo phường mới (vd “Phú Lợi, TP Hồ Chí Minh”) cũng được hiểu đúng.
+- Phường cũ bị **chia cho nhiều phường mới** thì app chọn phường mới đầu tiên và ghi “ước tính” – nên kiểm tra lại.
+- Quận/huyện cũ được giữ làm **khu vực** để gom đơn khi chia việc và ước lượng vị trí.
+- Mỗi khách / đơn hiển thị **Địa chỉ mới** (in đậm) và **Địa chỉ cũ (gốc)**. Nút chỉ đường Google Maps vẫn dùng địa chỉ gốc hoặc tọa độ GPS.
+- Bảng phường mới hiện có đủ **TP.HCM cũ và Bình Dương cũ**, phần lớn **Đồng Nai cũ**. **Long An và Tây Ninh cũ** mới nhận ra theo huyện (chưa đổi được tên phường/xã cũ sang mới); địa chỉ ghi theo xã mới của Tây Ninh vẫn được hiểu. Nếu app báo “chưa xác định phường/xã mới”, vị trí vẫn được ước lượng theo huyện cũ hoặc tỉnh.
+
+## 5. Quy trình làm việc
+1. **Đơn giao → Nhập đơn từ Excel** (mục 6), hoặc **Tạo đơn** thủ công (gõ để tìm khách, chọn là tự điền mã địa chỉ, địa chỉ, tỉnh, hạn giao; chọn **Mã địa chỉ** khác để đổi điểm giao, app hiện ngay địa chỉ mới bên dưới).
+   - **Xóa đơn chờ phân công**: ở danh sách Đơn giao, Admin / Điều phối tick ô đầu dòng (hoặc bấm *Chọn tất cả đơn chờ phân công*) rồi bấm **Xóa … đơn đã chọn**. Chỉ xóa được đơn *Chờ phân công*; Admin xóa được cả đơn *Đã phân công*. Đơn bị xóa trên mọi máy.
+2. **Giao việc**: chọn **một hoặc nhiều ngày** xuất phát (bỏ chọn ngày nghỉ), cho phép **giao sớm** tối đa N ngày, chọn tài xế → **Chia đều & tối ưu tuyến** → xem lại, chuyển đơn giữa tài xế / ngày nếu cần → **Xác nhận tạo chuyến**.
+3. **Tài xế** (Việc của tôi): *Nhận chuyến → Bắt đầu lên hàng → Bắt đầu di chuyển → Đã đến điểm → Giao thành công (chụp ảnh, người nhận) / Không giao được → Về kho*. Mỗi bước ghi giờ chính xác đến từng giây kèm GPS.
+4. **Duyệt**: Admin là người xác nhận cuối cùng (duyệt, trả lại tài xế, cho giao lại, chốt không giao).
+5. **Ảnh giao**: lọc theo ngày, nhóm đơn, **mã đơn**, **khách hàng**.
+6. **Đối soát**: theo tài xế và ngày — số đơn, giao thành công, số thùng, khối lượng (gram), tỷ lệ đúng hạn; bấm *Chốt kết quả*. (Đã bỏ thu hộ.)
+7. **Báo cáo**: tỷ lệ giao thành công, đúng hạn, giao sớm, thùng, khối lượng (gram), theo tài xế / tỉnh, lý do không giao được.
+
+**Lọc ngày nhanh** ở Tổng quan, Đơn giao, Chuyến giao, Ảnh giao, Đối soát, Báo cáo, Nhật ký, Việc của tôi: *Hôm qua · Hôm nay · Tuần này · Tháng này · Tùy chỉnh* (chọn từ–đến trong lịch).
+
+**Tổng quan** hiển thị số liệu và tiến độ theo tài xế; chọn **tài xế** (hoặc bấm vào thẻ tài xế) để xem tất cả chuyến của người đó, lọc theo trạng thái và từ khóa, xem từng điểm giao. (Từ 2.1.0 bỏ mục “Hoạt động mới nhất” và cảnh báo PIN mặc định – lịch sử thao tác xem ở **Nhật ký**.)
+
+## 6. Nhập đơn từ file mẫu đơn giao
+File mẫu (bấm **Tải file mẫu** trong cửa sổ nhập) gồm các cột: **MÃ HÀNG, MÔ TẢ, MÃ KH, TÊN KHÁCH HÀNG, MÃ ĐỊA CHỈ, ĐỊA CHỈ, SỐ ĐƠN HÀNG XUẤT, TÊN TÀI XẾ, MÃ ĐƠN HÀNG XUẤT, NGÀY XUẤT HÀNG THỰC TẾ, NGÀY ĐẶT HÀNG, HẠN GIAO, SỐ LƯỢNG THÙNG, KG**. Cột nhận diện theo tên (không phân biệt hoa thường, dấu), thứ tự cột không quan trọng. Nếu file có thêm KHUNG GIỜ, KHÔNG GIAO SỚM, GHI CHÚ thì app vẫn đọc.
+- **MÃ KH** (nên điền): khớp chính xác khách trong danh mục; có MÃ KH thì TÊN KHÁCH HÀNG được bỏ trống.
+- **MÃ ĐỊA CHỈ**: chọn đúng điểm giao của khách nhiều địa chỉ. Bỏ trống cột ĐỊA CHỈ thì app lấy địa chỉ theo mã này.
+- **ĐỊA CHỈ**: ghi địa chỉ cũ hay mới đều được, app tự quy đổi (mục 4b). Xem trước khi nhập có cột **Địa chỉ mới**.
+- Mỗi dòng là một mặt hàng; các dòng cùng **MÃ ĐƠN HÀNG XUẤT** gộp thành **1 đơn** (cộng thùng và khối lượng). Mã đơn này là mã duy nhất của đơn.
+- **Khách hàng** khớp theo tên với danh mục (hoặc theo MÃ KH). Tên chưa có trong danh mục thì app tạo khách mới (mã KM0001…) để bạn bổ sung địa chỉ, tuyến.
+- **Hạn giao = NGÀY ĐẶT HÀNG + hạn mức giao hàng của khách** (số ngày trong file “Hạn mức giao hàng”, khách chưa có thì lấy mặc định 3 ngày, đổi trong Quản trị). Có cột HẠN GIAO thì dùng cột đó.
+- Nếu có cả **TÊN TÀI XẾ** (trùng tên trong app) và **NGÀY XUẤT HÀNG THỰC TẾ**, đơn được gán luôn vào chuyến của tài xế ngày đó.
+- Đơn trùng mã: đơn còn “Chờ phân công” được cập nhật, đơn đã phân công / đã giao được giữ nguyên.
+- Số theo kiểu Excel: dấu chấm là thập phân. Cột **KG** giữ như file xuất kho (126.945 = 126,945 kg); app tự đổi và hiển thị **126.945 g**. Nếu file đã ghi sẵn gram thì đặt tên cột là **GRAM** (app lấy đúng số gram, ưu tiên hơn cột KG).
+- **Khối lượng hiển thị theo gram** ở mọi màn hình, báo cáo, đối soát và file Excel xuất ra (cột `KHOI_LUONG_G`). Riêng **tải trọng xe** (danh mục Xe, cảnh báo vượt tải, tải của chuyến so với xe) vẫn tính **kg**.
+
+## 7. Danh mục
+- **Khách hàng**: lọc theo tỉnh, kênh, loại tọa độ; tìm theo mã, tên, địa chỉ, **mã địa chỉ**; sửa tự do (mã, tên, **mã địa chỉ mặc định**, nhiều địa chỉ giao dạng `MÃ ĐỊA CHỈ | địa chỉ`, hạn mức, tọa độ…). Bảng hiển thị mã địa chỉ, địa chỉ mới và địa chỉ cũ. Khách nhận hàng **trong giờ hành chính**; **không có khung giờ cố định theo khách**, khung giờ chọn theo từng đơn (Giờ hành chính, 08–10, 10–12, 13–15, 15–17…).
+- **Xe**: sửa tự do biển số, loại xe, tải trọng.
+- **Người dùng**: mục 4.
+- **Xuất danh mục (Excel)** để lưu trữ: khách hàng, địa chỉ giao, xe, nhân sự (không gồm PIN).
+
+## 8. Cách app tính đường đi và chia việc
+- Thời gian một chuyến = lên hàng + di chuyển + giao tại điểm + quay về kho. 15 km đầu tính tốc độ nội thành, đoạn còn lại tính tốc độ liên tỉnh (chỉnh trong Quản trị).
+- **Tọa độ**: khách chưa có tọa độ chính xác được ước lượng theo **quận/huyện** (TP.HCM, Bình Dương, Đồng Nai, một số quận Hà Nội) hoặc **tỉnh**. Khi tài xế bấm **Đã đến điểm** có GPS, app **tự học tọa độ chính xác** của khách; cũng có thể nhập tay trong Danh mục. Tọa độ càng chính xác, thứ tự giao càng tốt.
+- **Cung đường**: khách hẹn buổi sáng trước, buổi chiều sau; trong mỗi buổi chọn đường ngắn nhất; khách nhận cả ngày chèn vào chỗ tiện đường nhất. Có nút mở Google Maps chỉ đường.
+- **Cùng khu vực / tiện đường**: đơn cùng khu vực (quận/huyện cũ) hoặc cùng tỉnh/thành mới gom thành cụm và giao cho một tài xế; chỉ tách lẻ khi thời gian giữa các tài xế vẫn lệch quá 30 phút.
+- **Chia đều**: tổng thời gian làm việc cả ngày của các tài xế gần bằng nhau.
+- **Tải trọng**: xe đầy thì tự tách chuyến 2, 3 (về kho lấy hàng rồi đi tiếp).
+- **Nhiều ngày và giao sớm**: đơn sắp hết hạn giao được giao trước. Đơn có hạn muộn hơn được **giao sớm** (tối đa N ngày) nếu cùng khu vực / tiện đường với đơn đang đi ngày đó; đơn đánh dấu **Khách không nhận sớm** thì không giao trước hạn.
+- **Đơn quá xa** (mặc định hơn 250 km một chiều, chỉnh trong Quản trị) không tự xếp vì không giao kịp trong ngày; app báo riêng để xử lý bằng chuyến liên tỉnh.
+- **Ghép đơn phát sinh**: tạo đơn mới mà trong ngày đã có chuyến thì app gợi ý chuyến tiện đường nhất (số phút đi thêm), kể cả chuyến đang chạy.
+
+## 9. Theo dõi hành trình trên bản đồ (Admin, Điều phối)
+Tab **Bản đồ**: chọn ngày, tài xế, chuyến để xem kho, các điểm giao (xanh = đã giao, đỏ = không giao được), tuyến kế hoạch (đường đứt), **hành trình thực tế** (đường liền) và **vị trí mới nhất** của tài xế. Từ Tổng quan hoặc Chuyến giao bấm **Hành trình** để xem một chuyến.
+- GPS chỉ ghi khi chuyến đang chạy (từ *Bắt đầu lên hàng* đến *Về kho*) và **app trên điện thoại tài xế đang mở**, đã cho phép vị trí. App giữ màn hình sáng trong lúc chạy chuyến.
+- Vị trí gửi về theo chu kỳ (mặc định 3 phút, chỉnh trong Quản trị). Với Supabase có thể để chu kỳ ngắn hơn khi nhiều tài xế.
+
+## 10. Dung lượng, lưu trữ và nâng cấp
+**Quản trị → Dung lượng đang sử dụng** hiển thị: bộ nhớ thiết bị, dung lượng từng loại dữ liệu, ảnh, ước tính tốc độ tăng; bấm **Kiểm tra dung lượng Supabase** để xem cơ sở dữ liệu (gói Free 500 MB), kho ảnh (gói Free 1 GB, khoảng 6.000–7.000 ảnh) và nhịp giữ hoạt động gần nhất (nguồn: `app`, `github`, `onedrive`). Mục **Hướng dẫn nâng cấp dung lượng** ngay bên dưới gồm:
+- **Supabase gần đầy** → nâng gói **Pro** (xem giá hiện hành trên supabase.com), hoặc khi chắc chắn OneDrive đã có ảnh: Supabase → **Storage → bc-photos** → xóa thư mục các tháng cũ (ảnh đó xem lại trong OneDrive).
+- **Thiết bị đầy** → xác nhận chỉ giữ 1–3 tháng gần nhất trên app.
+
+**Thời hạn lưu trữ**: Admin xác nhận để app chỉ giữ dữ liệu 3 tháng (chọn 1–12 tháng). Dữ liệu cũ chỉ bị **gỡ khỏi app trên các máy**; **Supabase và bản sao OneDrive vẫn giữ nguyên đầy đủ dữ liệu và ảnh**.
+
+## 11. Quy ước hiển thị và bảo mật
+- Số: dấu chấm ngăn phần nghìn và triệu, dấu phẩy là thập phân (`126.945 g`, `98,6%`); ngày `dd/mm/yyyy`; giờ `hh:mm`. Các ô nhập số tự định dạng khi rời ô.
+- Giai đoạn này dùng **PIN nội bộ** và **Publishable key** chung. Nếu `config.js` đã điền URL + key trên GitHub công khai thì **ai biết địa chỉ repo đều đọc / ghi được dữ liệu công ty**. Mã PIN chỉ ngăn người dùng thông thường, không ngăn được người gọi thẳng vào Supabase. Nếu cần riêng tư hơn: dùng repo **private** (GitHub trả phí) hoặc bổ sung đăng nhập Supabase Auth (mục 12).
+- **Không bao giờ** đưa *Secret key* / *service_role* vào app, `config.js` hay GitHub Secrets; app từ chối khóa này.
+- Đổi PIN mặc định của ADMIN ngay lần đầu đăng nhập.
+
+## 12. Lộ trình sau
+- Nối hệ thống bán hàng / kế toán / kho qua Excel chuẩn, sau đó qua API.
+- Tối ưu tuyến theo giao thông thực tế (Google Routes / OSRM), thông báo đẩy cho tài xế.
+- Đăng nhập bằng tài khoản Google / Supabase Auth, phân quyền dữ liệu ở máy chủ.
