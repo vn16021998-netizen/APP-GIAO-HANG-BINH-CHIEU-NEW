@@ -1,7 +1,10 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "date": "2026-12-04",
   "notes": [
+    "Tab Dashboard mới (Admin, Điều phối, Kế toán): chỉ số cần xử lý ngay, kết quả giao hàng so với kỳ trước, hiệu suất vận hành và 8 biểu đồ (xu hướng, tình trạng đơn, đơn tồn theo hạn, theo tài xế, theo tỉnh, giờ giao, lý do không giao được); tự làm mới",
+    "Bộ lọc ngày có thêm “7 ngày qua” và “30 ngày qua” ở Dashboard",
+    "Hướng dẫn cài app trên Android ghi đúng tên mục “Cài đặt và tạo lối tắt” của Chrome mới",
     "Cài app lên màn hình chính: icon mới, hướng dẫn ngay trên màn hình đăng nhập (iPhone/Android, báo khi mở trong Zalo/Facebook), thanh nhắc cài app",
     "Menu chính nằm dọc bên trái (máy tính / tablet); điện thoại: ngăn kéo bên trái (nhiều mục) hoặc thanh dưới (tài xế, kế toán)",
     "Tài xế: bộ lọc ngày có thêm “Tất cả” (Việc của tôi, Lịch sử)",

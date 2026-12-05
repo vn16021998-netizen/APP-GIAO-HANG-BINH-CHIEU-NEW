@@ -1,6 +1,6 @@
 # App quản lý công việc giao hàng của tài xế nhà Bình Chiểu
 
-Phiên bản **3.1.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
+Phiên bản **3.2.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
 
 **Chạy hoàn toàn trên GitHub Pages + Supabase** (không dùng Google Sheet / Apps Script nữa). Dữ liệu và ảnh nằm trên **Supabase**; một máy tính văn phòng tự sao lưu về **OneDrive** mỗi ngày. Khối lượng hàng hiển thị theo **gram**; tải trọng xe tính **kg**.
 
@@ -20,7 +20,8 @@ Phiên bản **3.1.0** · Kho vận NutriNest · Ứng dụng web cài được 
 | `version.json` | Số phiên bản mới nhất, để app báo “Có phiên bản mới” |
 | `supabase-schema.sql` | Cài Supabase: bảng dữ liệu, kho ảnh, nhịp giữ hoạt động, xem dung lượng, các bảng xem như Excel (`xl_…`) |
 | `.github/workflows/supabase-giu-hoat-dong.yml` | GitHub tự “đánh thức” Supabase 2 ngày/lần (chống tự tạm dừng sau 7 ngày) |
-| `onedrive-sync/` | Bộ cài cho **máy tính văn phòng**: tự chép dữ liệu (Excel) + ảnh từ Supabase về OneDrive mỗi ngày |
+| `onedrive-sync/` | **Sao lưu về OneDrive cá nhân**: bộ cài cho máy tính văn phòng, tự chép dữ liệu (Excel) + ảnh lúc 12:00, 17:30 và khi đăng nhập Windows (mục 2.5) |
+| `supabase-onedrive.sql` + `supabase/functions/onedrive-sync/index.ts` | (Tùy chọn, cần Azure) sao lưu tự động trên Supabase, không cần máy nào bật (mục 2.5b) |
 
 ## 2. Cài đặt lần đầu (làm một lần, khoảng 45–60 phút)
 
@@ -57,12 +58,12 @@ Gói Free tự **tạm dừng dự án sau 7 ngày không có hoạt động** (
 1. **GitHub Actions** (máy chủ GitHub, không cần máy nào bật) gửi nhịp 2 ngày/lần. Cài một lần:
    - Repo → **Settings → Secrets and variables → Actions → New repository secret**: tạo `SUPABASE_URL` (= Project URL, chỉ gồm địa chỉ, không có `/rest/v1`, không dấu cách) và `SUPABASE_KEY` (= Publishable key).
    - Tab **Actions** → *Giữ Supabase hoạt động* → **Run workflow**. Thấy ✓ xanh là được; ✗ đỏ thì mở dòng chạy → bước *Gửi nhịp tới Supabase* xem `HTTP …` (000/404 = sai URL, 401/403 = sai key).
-2. **Máy tính sao lưu OneDrive** (mục 2.5) gửi nhịp mỗi lần chạy.
+2. **Máy tính sao lưu OneDrive** (mục 2.5) gửi nhịp mỗi lần chạy (12:00, 17:30, khi đăng nhập).
 3. **Mỗi máy mở app** gửi 1 nhịp mỗi ngày.
 
 Xem nhịp gần nhất: **Quản trị → Kiểm tra dung lượng Supabase**. Nếu vẫn bị dừng: supabase.com → chọn dự án → **Restore project** (dữ liệu không mất).
 
-### 2.5 Sao lưu Supabase về OneDrive (máy tính văn phòng)
+### 2.5 Sao lưu Supabase về OneDrive cá nhân bằng máy tính văn phòng (cách đang dùng)
 Dùng **1 máy Windows có cài OneDrive** (đăng nhập **OneDrive cá nhân** của bạn, tài khoản cá nhân như Outlook/Hotmail, không phải OneDrive công ty) làm cầu nối. Máy cần bật vào giờ làm việc; tắt máy thì lần bật sau tự chạy bù.
 1. Chép thư mục `onedrive-sync` sang máy đó (tải ZIP từ GitHub, USB hoặc Zalo).
 2. Bấm đúp **`CAI-DAT.bat`** (SmartScreen cảnh báo: *More info → Run anyway*) → gõ **Project URL**, **Publishable key**, chọn thư mục OneDrive (mặc định `C:\Users\<tên>\OneDrive\GiaoHang-BinhChieu`, trong OneDrive cá nhân). Không cần quyền quản trị Windows.
@@ -77,6 +78,69 @@ Dùng **1 máy Windows có cài OneDrive** (đăng nhập **OneDrive cá nhân**
 
 Script **chỉ đọc** Supabase, không xóa gì. Đổi URL/key: chạy lại `CAI-DAT.bat`. Gỡ: *Task Scheduler* → xóa tác vụ *GiaoHangBC - Sao luu OneDrive*.
 
+**Mẹo dùng hằng ngày**
+- **Đừng để file `DuLieu_GiaoHang.xlsx` mở sẵn trong Excel.** Excel đang mở thì file bị khóa, script không ghi đè được nên lưu thành `DuLieu_GiaoHang_yyyymmdd_hhmm.xlsx` (file có ngày giờ này xóa được khi không cần). Muốn xem: mở xong thì đóng.
+- Script tự **chờ có mạng tối đa ~3 phút** khi chạy lúc vừa bật máy / đăng nhập Windows.
+- Xem lần chạy gần nhất: mở `_he-thong\lan-chay-cuoi.txt`; chi tiết ở `_he-thong
+hat-ky.txt`.
+- Chạy ngay lúc nào đó: bấm đúp `CHAY-NGAY.bat` trong thư mục `onedrive-sync`.
+- Đã cài rồi mà cập nhật bản script mới: tải lại thư mục `onedrive-sync`, chạy lại `CAI-DAT.bat` (giữ nguyên lịch 12:00, 17:30 và khi đăng nhập).
+
+### 2.5b (Tùy chọn, cần Azure) Sao lưu tự động trên Supabase, không cần máy tính nào bật
+> Chỉ làm nếu bạn đăng ký được ứng dụng Azure (Microsoft bắt buộc để ghi vào OneDrive cá nhân từ máy chủ). Không có Azure thì dùng cách máy văn phòng ở mục 2.5.
+
+Dữ liệu đi **thẳng từ Supabase sang OneDrive cá nhân** của bạn: mỗi khi Supabase có dữ liệu mới (đơn, chuyến, ảnh…), trong khoảng **1–2 phút** OneDrive được cập nhật. Không cần máy văn phòng, không cần file chạy. Chạy bằng một **Edge Function** của Supabase (mã trong `supabase/functions/onedrive-sync/index.ts`) + lịch chạy mỗi phút (`supabase-onedrive.sql`). Hàm chỉ **đọc** Supabase, không xóa gì.
+
+Kết quả trong OneDrive (thư mục `GiaoHang-BinhChieu`, tự tạo):
+| Mục | Nội dung |
+|---|---|
+| `DuLieu_GiaoHang.xlsx` | Các sheet DON_HANG (gram), CHUYEN_GIAO, KHACH_HANG, DIA_CHI_GIAO, XE, NHAN_SU, DOI_SOAT, NHAT_KY, ANH, THONG_TIN. Chứa tối đa 15.000 đơn mới nhất; **chỉ để xem**, mỗi lần cập nhật sẽ ghi đè. |
+| `Luu-tru-theo-thang\DuLieu_yyyy-mm.xlsx` | Mỗi tháng một file, chỉ chứa dữ liệu tháng đó → lịch sử luôn đầy đủ |
+| `Anh\<tháng>\<ngày>\<mã đơn>_<loại>_<mã ảnh>.jpg` | Toàn bộ ảnh giao hàng (mỗi lượt chép tối đa 25 ảnh, lượt sau chép tiếp) |
+Nếu file chính đang bị khóa (đang mở trong Excel / Excel Online) thì hệ thống ghi `DuLieu_GiaoHang_MoiNhat.xlsx`.
+
+**Làm một lần, khoảng 20–25 phút.** Cần: tài khoản **Microsoft cá nhân** đang dùng cho OneDrive, và đã làm xong mục 2.1–2.2 (đã chạy `supabase-schema.sql`, vì cần các bảng xem `xl_…`).
+
+**Bước 1. Đăng ký “ứng dụng” miễn phí trên Microsoft Azure** (để Supabase có quyền ghi vào OneDrive của bạn)
+1. Vào **portal.azure.com**, đăng nhập bằng đúng tài khoản Microsoft cá nhân của OneDrive. Nếu được hỏi tạo thư mục (directory) / dùng thử, cứ chấp nhận gói **miễn phí** (không cần thẻ).
+2. Ô tìm kiếm phía trên gõ **App registrations** → mở → **New registration**.
+3. Điền: **Name** `GiaoHang-OneDrive`; **Supported account types** chọn dòng có chữ **“…and personal Microsoft accounts”** (dòng “Accounts in any organizational directory … and personal Microsoft accounts”); **Redirect URI** để trống. Bấm **Register**.
+4. Ở trang vừa mở, **sao chép “Application (client) ID”** (chuỗi dạng `1a2b3c4d-…`) và lưu vào Notepad.
+5. Menu trái **Authentication** → kéo xuống **Advanced settings** → **Allow public client flows** chọn **Yes** → **Save**. (Giao diện mới: tab **Settings** → Allow public client flows = Enabled.)
+6. Menu trái **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions** → tick **Files.ReadWrite** và **offline_access** → **Add permissions**. (Không cần bấm “Grant admin consent”.)
+
+**Bước 2. Cài lịch chạy trên Supabase**
+1. Supabase → **SQL Editor** → New query → mở file `supabase-onedrive.sql` bằng Notepad, chép toàn bộ dán vào → **Run**. Báo *Success*. (Nếu báo lỗi về `pg_cron` / `pg_net`: vào **Database → Extensions**, bật 2 tiện ích **pg_cron** và **pg_net**, rồi Run lại.)
+2. Tự đặt một **chuỗi bí mật** dài ít nhất 16 ký tự, **chỉ gồm chữ và số** (vd `Bc2026GiaoHangOneDrive77`). Ghi lại.
+3. New query mới, dán lệnh sau (thay 3 giá trị của bạn: Project URL, chuỗi bí mật, Application (client) ID) rồi **Run**:
+```sql
+select public.bc_onedrive_setup('https://xxxx.supabase.co', 'CHUOI_BI_MAT_CUA_BAN', 'APPLICATION_CLIENT_ID');
+```
+
+**Bước 3. Đưa Edge Function lên Supabase**
+1. Supabase → menu trái **Edge Functions** → **Deploy a new function** → **Via Editor**.
+2. Đặt tên đúng **`onedrive-sync`**. Xóa hết code mẫu, mở file `supabase/functions/onedrive-sync/index.ts` bằng Notepad, chép toàn bộ dán vào → **Deploy function**.
+3. Mở hàm vừa tạo → **Details** (hoặc **Settings**) → **tắt “Verify JWT”** (Enforce JWT verification = Off) → Save. Bắt buộc, nếu không lịch chạy sẽ bị từ chối. Hàm vẫn an toàn vì chỉ chạy khi có đúng chuỗi bí mật.
+
+**Bước 4. Đăng nhập OneDrive (một lần)**
+1. Mở trên trình duyệt (thay `xxxx` và chuỗi bí mật):
+`https://xxxx.supabase.co/functions/v1/onedrive-sync?action=login-start&key=CHUOI_BI_MAT_CUA_BAN`
+2. Trang hiện chữ hướng dẫn gồm một **mã** (vd `ABCD1234`). Mở **microsoft.com/devicelogin**, nhập mã, đăng nhập bằng tài khoản OneDrive cá nhân, bấm **Tiếp tục / Đồng ý** cho ứng dụng `GiaoHang-OneDrive`.
+3. Quay lại, mở link ở **BƯỚC 4** trong trang đó (có đuôi `action=login-finish…`). Thấy **“ĐÃ KẾT NỐI ONEDRIVE”** kèm dòng `OK …` là xong; hệ thống chạy sao lưu lần đầu ngay.
+4. Mở OneDrive (onedrive.live.com hoặc thư mục `D:\OneDrive`), sẽ thấy thư mục **GiaoHang-BinhChieu** với file Excel và ảnh.
+
+**Từ nay:** dữ liệu mới trong Supabase tự sang OneDrive sau 1–2 phút. Xem tình trạng bất cứ lúc nào:
+`https://xxxx.supabase.co/functions/v1/onedrive-sync?action=status&key=CHUOI_BI_MAT_CUA_BAN`
+(hiện lần chạy gần nhất, kết quả, số ảnh còn chờ). Chạy ngay không chờ: mở `https://xxxx.supabase.co/functions/v1/onedrive-sync?action=sync&force=1&key=CHUOI_BI_MAT_CUA_BAN`.
+
+**Lưu ý**
+- **Nếu trước đó bạn đã cài cách máy văn phòng (2.5b):** gỡ lịch đó đi để hai nơi không ghi trùng. Máy văn phòng: *Task Scheduler* → xóa tác vụ **GiaoHangBC - Sao luu OneDrive**. Các file cũ trong thư mục cứ để, hệ thống mới ghi đè file trùng tên.
+- **Không để file `DuLieu_GiaoHang.xlsx` mở sẵn trong Excel** để xem; mở xong thì đóng. Excel đang mở thì OneDrive chỉ đồng bộ về máy khi bạn đóng file.
+- **Quyền của Microsoft hết hạn** nếu 90 ngày không dùng; hệ thống tự làm mới ít nhất 3 ngày một lần. Nếu báo *“Quyền OneDrive đã hết hạn”* thì làm lại Bước 4.
+- **Giới hạn gói miễn phí Supabase:** mỗi lần chạy tối đa ~2 giây CPU nên file chính chỉ chứa 15.000 đơn mới nhất; dữ liệu đầy đủ theo tháng nằm ở `Luu-tru-theo-thang`. Hành trình GPS không đưa vào Excel.
+- Chuỗi bí mật nằm trong bảng `bc_onedrive` mà điện thoại / app **không đọc được**. Đừng chia sẻ link có `key=…` cho ai khác. Muốn đổi chuỗi: chạy lại lệnh `bc_onedrive_setup(...)` với chuỗi mới.
+- Tắt sao lưu: `select public.bc_onedrive_off();`.
+
 ### 2.6 Nạp danh mục khách hàng, địa chỉ từ Excel
 Vào **Excel In/Out → Nhập danh mục khách hàng / địa chỉ giao**, chọn **cùng lúc 2 file**: “Hạn mức giao hàng từng khách hàng.xlsx” và “Địa chỉ giao hàng.xlsx”, bấm **Nhập vào danh mục**. App tự bỏ các mã nhân viên, lấy tỉnh và quận/huyện từ địa chỉ, lấy hạn mức giao hàng (ngày), kênh bán hàng, khu vực, và gộp nhiều địa chỉ giao của một khách. Dữ liệu tự lưu lên Supabase, các máy khác thấy ngay.
 
@@ -88,7 +152,7 @@ Admin thêm nhân sự ở **Danh mục → Người dùng** và cấp PIN. Nhâ
 | Điện thoại | Cách làm |
 |---|---|
 | **iPhone / iPad** | Mở địa chỉ app bằng **Safari** (bắt buộc, không dùng Zalo / Facebook / Chrome). Bấm nút **Chia sẻ** ⬆ ở thanh dưới → kéo xuống chọn **Thêm vào MH chính** (Add to Home Screen) → **Thêm**. |
-| **Android** | Mở bằng **Chrome**. Nếu hiện nút **Cài app ngay** trên màn hình đăng nhập thì bấm. Không có thì bấm **⋮** (góc phải trên) → **Cài đặt ứng dụng** hoặc **Thêm vào màn hình chính** → **Cài đặt**. |
+| **Android** | Mở bằng **Chrome**. Nếu hiện nút **Cài app ngay** trên màn hình đăng nhập thì bấm. Không có thì bấm **⋮** (góc phải trên) → **Cài đặt và tạo lối tắt** (hoặc **Cài đặt ứng dụng** / **Thêm vào màn hình chính**, tùy phiên bản Chrome) → chọn **Cài đặt** (không chọn *Tạo lối tắt*, vì lối tắt vẫn có thanh địa chỉ) → **Cài đặt**. |
 | **Máy tính (Chrome / Edge)** | Bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → **Cài đặt Giao hàng BC**. |
 
 - Ngay trên **màn hình đăng nhập** có khung hướng dẫn cài theo đúng loại điện thoại. Sau khi đăng nhập trên điện thoại chưa cài app, có thanh vàng **“Cài app lên màn hình chính”** (bấm **Cách cài** để xem, **Ẩn** để tắt). Xem lại bất cứ lúc nào ở **Tài khoản** (góc phải trên) hoặc **Cài đặt**.
@@ -156,6 +220,17 @@ App **tự quy đổi** địa chỉ cũ sang địa chỉ mới cho khách hàn
 **Lọc ngày nhanh** ở Tổng quan, Đơn giao, Chuyến giao, Ảnh giao, Đối soát, Báo cáo, Nhật ký, Việc của tôi: *Hôm qua · Hôm nay · Tuần này · Tháng này · Tùy chỉnh* (chọn từ–đến trong lịch). Riêng màn hình của **tài xế** (*Việc của tôi*, *Lịch sử*) có thêm nút **Tất cả** để xem mọi ngày giao (chuyến mới nhất nằm trên cùng).
 
 **Tổng quan** hiển thị số liệu và tiến độ theo tài xế; chọn **tài xế** (hoặc bấm vào thẻ tài xế) để xem tất cả chuyến của người đó, lọc theo trạng thái và từ khóa, xem từng điểm giao. (Từ 2.1.0 bỏ mục “Hoạt động mới nhất” và cảnh báo PIN mặc định – lịch sử thao tác xem ở **Nhật ký**.)
+
+## 5b. Dashboard theo dõi trực tiếp (Admin, Điều phối, Kế toán)
+Menu **Dashboard** (ngay dưới Tổng quan). Chọn khoảng ngày (**Hôm nay, 7 ngày qua, 30 ngày qua, Tuần này, Tháng này, Tất cả, Tùy chỉnh**) và có thể lọc theo **tài xế**. Màn hình **tự làm mới** khi có dữ liệu mới từ các máy khác, nên mở sẵn trên màn hình văn phòng để theo dõi.
+
+**Cần xử lý ngay** (tính trên mọi ngày): đơn **quá hạn chưa giao** (kèm số ngày trễ lâu nhất), đơn **chờ Admin duyệt** (kèm số giờ chờ lâu nhất), đơn **chờ phân công**, tổng đơn đang mở.
+**Kết quả giao hàng** (so với kỳ liền trước cùng độ dài, có mũi tên ▲▼): tổng đơn, tiến độ hoàn thành, **tỷ lệ giao thành công**, **giao đúng hạn**, không giao được, khối lượng (gram) và thùng đã giao.
+**Hiệu suất vận hành:** số chuyến, điểm giao trung bình mỗi chuyến, **tải xe trung bình** (khối lượng / tải trọng xe), **thực tế so với kế hoạch** (thời gian chuyến), thời gian từ đặt hàng đến giao, thời gian tại điểm giao, tỷ lệ đơn giao có ảnh.
+**Biểu đồ:** số đơn theo ngày (xếp chồng thành công / không giao được / chưa xong) · tỷ lệ thành công và đúng hạn theo ngày · tình trạng đơn (hình tròn) · đơn chưa giao theo hạn (quá hạn bao nhiêu ngày) · theo tài xế · theo tỉnh · giờ giao thành công trong ngày · lý do không giao được và khách hay không nhận.
+- Khoảng dài hơn 45 ngày thì biểu đồ gom theo **tuần**, dài hơn 200 ngày gom theo **tháng**.
+- **Tỷ lệ giao thành công** ở Dashboard = đơn thành công / đơn đã có kết quả (thành công + không giao được); màn **Báo cáo** tính trên tổng đơn nên số có thể khác.
+- Biểu đồ vẽ trong app, không cần mạng thêm; số liệu lấy từ dữ liệu đã đồng bộ trên máy (app chỉ giữ số tháng gần nhất đã chọn ở Quản trị).
 
 ## 6. Nhập đơn từ file mẫu đơn giao
 File mẫu (bấm **Tải file mẫu** trong cửa sổ nhập) gồm các cột: **MÃ HÀNG, MÔ TẢ, MÃ KH, TÊN KHÁCH HÀNG, MÃ ĐỊA CHỈ, ĐỊA CHỈ, SỐ ĐƠN HÀNG XUẤT, TÊN TÀI XẾ, MÃ ĐƠN HÀNG XUẤT, NGÀY XUẤT HÀNG THỰC TẾ, NGÀY ĐẶT HÀNG, HẠN GIAO, SỐ LƯỢNG THÙNG, KG**. Cột nhận diện theo tên (không phân biệt hoa thường, dấu), thứ tự cột không quan trọng. Nếu file có thêm KHUNG GIỜ, KHÔNG GIAO SỚM, GHI CHÚ thì app vẫn đọc.

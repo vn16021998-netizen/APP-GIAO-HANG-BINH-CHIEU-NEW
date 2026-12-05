@@ -11,6 +11,7 @@ let installEvt = null, MIGRATION = null;
 /* ---------- Biểu tượng ---------- */
 const ICONS = {
   kho: 'M3 8l9-5 9 5v9l-9 4-9-4V8z|M3 8l9 4 9-4|M12 12v9',
+  bi: 'M4 20h16|M7 17v-6|M12 17V6|M17 17v-3',
   dash: 'M4 4h7v7H4z|M13 4h7v4h-7z|M13 10h7v10h-7z|M4 13h7v7H4z',
   mine: 'M3 7h11v9H3z|M14 10h4l3 3v3h-7z|M7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z|M17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
   orders: 'M4 7l8-4 8 4v10l-8 4-8-4V7z|M4 7l8 4 8-4|M12 11v10',
@@ -61,9 +62,9 @@ const pageTitle = (t, right = '') => `<div class="sec-title"><h1>${t}</h1><div c
 const rangeOn = () => { const r = STATE.range; return r.preset === 'custom' ? [r.from <= r.to ? r.from : r.to, r.from <= r.to ? r.to : r.from] : presetRange(r.preset); };
 const inRange = d => { const [a, b] = rangeOn(); return !!d && d >= a && d <= b; };
 const rangeLabel = () => { if (STATE.range.preset === 'all') return 'Tất cả các ngày'; const [a, b] = rangeOn(); return a === b ? `${wday(a)} ${fmtD(a)}` : `${fmtD(a)} – ${fmtD(b)}`; };
-function rangeBar(label = 'Khoảng ngày', allowAll = false) {
+function rangeBar(label = 'Khoảng ngày', allowAll = false, more = false) {
   const r = STATE.range, [a, b] = rangeOn();
-  return `<div class="rw center mb"><div><div class="nn-label" style="margin-bottom:4px">${label}</div><div class="seg lg">${PRESETS.filter(([p]) => p !== 'all' || allowAll).map(([p, l]) => `<button type="button" data-act="rangePreset" data-id="${p}" class="${r.preset === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+  return `<div class="rw center mb"><div><div class="nn-label" style="margin-bottom:4px">${label}</div><div class="seg lg">${PRESETS.filter(([p]) => (p !== 'all' || allowAll) && (!['d7', 'd30'].includes(p) || more)).map(([p, l]) => `<button type="button" data-act="rangePreset" data-id="${p}" class="${r.preset === p ? 'on' : ''}">${l}</button>`).join('')}</div></div>
     ${r.preset === 'custom' ? fld('Từ ngày', 'rfrom', r.from, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeFrom"' }) + fld('Đến ngày', 'rto', r.to, { type: 'date', cls: 'narrow', attrs: 'data-chg="rangeTo"' }) : `<span class="small muted" style="align-self:flex-end;padding-bottom:10px">${r.preset === 'all' ? 'Tất cả các ngày giao' : fmtD(a) + (a === b ? '' : ' – ' + fmtD(b))}</span>`}</div>`;
 }
 ACT.rangePreset = p => { if (p === 'custom') { const all = STATE.range.preset === 'all', [a, b] = all ? [today(), today()] : rangeOn(); STATE.range = { preset: 'custom', from: a, to: b }; } else STATE.range = { preset: p, from: STATE.range.from, to: STATE.range.to }; STATE.plan = null; renderView(); };
@@ -106,7 +107,7 @@ async function boot() {
   ME = restoreSession();
   ME ? afterLogin(true) : renderLogin();
   registerSW(); checkAppUpdate(); setInterval(checkAppUpdate, 30 * 60 * 1000);
-  setInterval(() => { if (ME && ['dash', 'mine'].includes(STATE.tab) && !$('.ov') && !isTyping()) refreshView(); }, 30000);
+  setInterval(() => { if (ME && ['dash', 'mine', 'bi'].includes(STATE.tab) && !$('.ov') && !isTyping()) refreshView(); }, 30000);
 }
 const isTyping = () => { const a = document.activeElement; return a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) && a.closest('#view'); };
 function onRemoteChange(colls) {
@@ -222,6 +223,7 @@ ACT.reload = () => location.reload();
 /* ---------- Khung app ---------- */
 const TABS = [
   { id: 'dash',     label: 'Tổng quan',    roles: ['admin', 'dieuphoi', 'ketoan'], fn: () => vDash() },
+  { id: 'bi',       label: 'Dashboard',    roles: ['admin', 'dieuphoi', 'ketoan'], fn: () => vBI() },
   { id: 'mine',     label: 'Việc của tôi', roles: ['taixe'], fn: () => vMine() },
   { id: 'orders',   label: 'Đơn giao',     roles: ['admin', 'dieuphoi', 'ketoan'], fn: () => vOrders() },
   { id: 'assign',   label: 'Giao việc',    roles: ['admin', 'dieuphoi'], fn: () => vAssign() },
@@ -269,8 +271,12 @@ function renderNav() {
 }
 ACT.openSide = () => { $('#side')?.classList.add('open'); $('#side-ov')?.classList.add('open'); };
 ACT.closeSide = () => { $('#side')?.classList.remove('open'); $('#side-ov')?.classList.remove('open'); };
-const ALL_RANGE_TABS = ['mine', 'history'];
-ACT.tab = id => { ACT.closeSide(); if (STATE.tab === 'map') mapStop(); STATE.tab = id; if (STATE.range.preset === 'all' && !ALL_RANGE_TABS.includes(id)) STATE.range = { preset: 'today', from: today(), to: today() }; STATE.f = {}; STATE.pg = {}; renderNav(); renderView(); window.scrollTo(0, 0); };
+const ALL_RANGE_TABS = ['mine', 'history', 'bi'];
+ACT.tab = id => { ACT.closeSide(); if (STATE.tab === 'map') mapStop(); STATE.tab = id;
+  const pr = STATE.range.preset;
+  if ((pr === 'all' && !ALL_RANGE_TABS.includes(id)) || (['d7', 'd30'].includes(pr) && id !== 'bi')) STATE.range = { preset: 'today', from: today(), to: today() };
+  if (id === 'bi' && ['today', 'yesterday'].includes(STATE.range.preset)) STATE.range = { preset: 'd7', from: today(), to: today() };   /* Dashboard mặc định 7 ngày qua */
+  STATE.f = {}; STATE.pg = {}; renderNav(); renderView(); window.scrollTo(0, 0); };
 function renderView() {
   const t = TABS.find(x => x.id === STATE.tab), v = $('#view'); if (!v || !t) return;
   if (STATE.tab !== 'map' && window.__map) mapStop();
@@ -308,7 +314,7 @@ function installSteps() {
   if (inAppBrowser()) return 'Bạn đang mở app bên trong <b>Zalo / Facebook / Messenger</b> nên <b>chưa cài được</b>. Bấm <b>⋮</b> hoặc <b>…</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari), rồi cài theo hướng dẫn. Hoặc bấm <b>Sao chép đường dẫn</b> bên dưới và dán vào Chrome / Safari.';
   if (isIOS()) return `<b>iPhone / iPad:</b> mở bằng <b>Safari</b> (không dùng Zalo, Facebook). Bấm nút <b>Chia sẻ</b> ⬆ ở thanh dưới → kéo xuống chọn <b>Thêm vào MH chính</b> (Add to Home Screen) → bấm <b>Thêm</b>. Biểu tượng app xuất hiện trên màn hình chính, mở ra toàn màn hình.`;
   if (installEvt) return '<b>Android / máy tính (Chrome, Edge):</b> bấm nút <b>Cài app ngay</b> bên dưới.';
-  return '<b>Android (Chrome):</b> bấm <b>⋮</b> (góc phải trên) → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b> → <b>Cài đặt</b>. Nếu chưa thấy mục này: mở bằng <b>Chrome</b> (không dùng trình duyệt trong Zalo, Facebook), chờ app tải xong rồi thử lại.<br><b>Máy tính (Chrome / Edge):</b> bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → <b>Cài đặt Giao hàng BC</b>.';
+  return '<b>Android (Chrome):</b> bấm <b>⋮</b> (góc phải trên) → <b>Cài đặt và tạo lối tắt</b> (hoặc <b>Cài đặt ứng dụng</b> / <b>Thêm vào màn hình chính</b>) → chọn <b>Cài đặt</b> (không chọn “Tạo lối tắt”) → <b>Cài đặt</b>. Nếu chưa thấy mục này: mở bằng <b>Chrome</b> (không dùng trình duyệt trong Zalo, Facebook), chờ app tải xong rồi thử lại.<br><b>Máy tính (Chrome / Edge):</b> bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → <b>Cài đặt Giao hàng BC</b>.';
 }
 function installBox() {
   if (isStandalone()) return '';

@@ -1,7 +1,7 @@
 // Service worker: cache vỏ ứng dụng để mở được khi mất mạng (dữ liệu nằm trong IndexedDB, không bị ảnh hưởng khi nâng cấp)
-const CACHE = 'giaohang-bc-v14';
+const CACHE = 'giaohang-bc-v16';
 const SHELL = [
-  './', './index.html', './config.js', './geo.js', './core.js', './app.js', './views-ops.js', './views-field.js', './views-admin.js', './manifest.webmanifest', './version.json',
+  './', './index.html', './config.js', './geo.js', './core.js', './app.js', './views-ops.js', './views-field.js', './views-admin.js', './views-dash.js', './manifest.webmanifest', './version.json',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/nutrinest-logo.png',
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
