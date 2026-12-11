@@ -37,6 +37,7 @@ function tripCardDriver(t) {
       <div class="step ${t.tDepart ? 'done' : ''}">Di chuyển<b>${fmtHM(t.tDepart)}</b></div>
       <div class="step ${t.tReturn ? 'done' : ''}">Về kho<b>${fmtHM(t.tReturn)}</b></div>
     </div>
+    ${thumbs(t)}
     ${btnS}
     ${links.length && t.status !== 'hoan_thanh' ? `<div class="rw mt">${links.map((l, i) => abtn('Chỉ đường cả tuyến' + (links.length > 1 ? ' ' + (i + 1) : ''), l, 'secondary', 'md', 'style="flex:1"')).join('')}</div>` : ''}
     <div class="mt">${os.map(o => jobCard(o, t)).join('')}</div>
@@ -53,8 +54,8 @@ function jobCard(o, t) {
   }
   return `<div class="job ${isDone(o) ? 'is-done' : ''}">
     <div class="rw start" style="flex-wrap:nowrap"><span class="seqno">${o.seq || '•'}</span>
-      <div class="grow"><h3>${esc(o.customerName)}</h3><div class="mt" style="margin-top:4px">${badge(OST, o.status)} ${dueTag(o)}</div><div class="small muted mt" style="margin-top:4px">${esc(o.code)} · ${esc(addrShow(o))}${o.addressNew && o.address ? `<br><span class="small">Địa chỉ cũ: ${esc(o.address)}</span>` : ''}</div>
-      <div class="small">Khung giờ <b>${esc(o.timeWindow || OFFICE)}</b> · Dự kiến <b>${o.eta || '—'}</b> · <b>${num(cartonsOf(o), 0)}</b> thùng · <b>${gTxt(kgOf(o))}</b></div>
+      <div class="grow"><h3>${esc(o.customerName)}</h3><div class="mt" style="margin-top:4px">${badge(OST, o.status)} ${dueTag(o)} ${attTag(o, false)}</div><div class="small muted mt" style="margin-top:4px">${esc(o.code)} · ${esc(addrShow(o))}${o.addressNew && o.address ? `<br><span class="small">Địa chỉ cũ: ${esc(o.address)}</span>` : ''}</div>
+      <div class="small">Khung giờ <b>${esc(o.timeWindow || OFFICE)}</b> · Dự kiến <b>${o.eta || '—'}</b> · <b>${cartonTxt(cartonsOf(o))}</b> thùng · <b>${gTxt(kgOf(o))}</b></div>
       ${o.note ? `<div class="small muted">${esc(o.note)}</div>` : ''}${o.rejectNote && !isDone(o) ? `<div class="small nn-tone-danger">Admin trả lại: ${esc(o.rejectNote)}</div>` : ''}</div></div>
     <div class="steps">
       <div class="step ${t.tLoadStart ? 'done' : ''}">Lên hàng<b>${fmtHM(t.tLoadStart)}</b></div>
@@ -66,7 +67,21 @@ function jobCard(o, t) {
     ${thumbs(o)}${act}</div>`;
 }
 // Mốc thời gian được ghi ngay lúc bấm (giờ thiết bị), GPS bổ sung sau nếu có
-ACT.tripStep = async id => {
+const TRIP_PHOTO = { da_nhan: ['Ảnh lên hàng', 'Lên hàng', 'Chụp ảnh hàng đã lên xe trước khi bắt đầu lên hàng.', 'Xác nhận: BẮT ĐẦU LÊN HÀNG'],
+  dang_len_hang: ['Ảnh bắt đầu di chuyển', 'Bắt đầu di chuyển', 'Chụp ảnh xe và hàng trước khi xuất phát.', 'Xác nhận: BẮT ĐẦU DI CHUYỂN'] };
+ACT.tripStep = id => {
+  const t = byId('trips', id), need = t && TRIP_PHOTO[t.status];
+  if (!need) return doTripStep(id);
+  openModal(need[0], `<div data-order="${esc(t.code)}"></div><p class="small muted">Chuyến <b class="nn-mono">${esc(t.code)}</b> · ${esc(need[2])} <b class="nn-tone-danger">Bắt buộc có ảnh.</b></p>
+    <div class="mt">${photoPicker()}</div><div class="mt">${btn(need[3], 'tripPhotoOk', id, 'primary', 'lg', 'style="width:100%"')}</div>`);
+};
+ACT.tripPhotoOk = async id => {
+  const t = byId('trips', id), need = t && TRIP_PHOTO[t.status]; if (!need) return;
+  if (!STATE.pending.length) return toast('Cần chụp ít nhất 1 ảnh');
+  await savePhotos(t, STATE.pending, need[1]); upsert('trips', t);
+  closeModal(); doTripStep(id);
+};
+async function doTripStep(id) {
   const t = byId('trips', id), now = nowISO(), os = tripOrders(t);
   const step = { moi: ['da_nhan', 'tAccept', null, 'Nhận chuyến'], da_nhan: ['dang_len_hang', 'tLoadStart', 'gpsLoad', 'Bắt đầu lên hàng'],
     dang_len_hang: ['dang_di_chuyen', 'tDepart', 'gpsDepart', 'Bắt đầu di chuyển'], dang_di_chuyen: ['hoan_thanh', 'tReturn', 'gpsReturn', 'Về kho'] }[t.status];
@@ -80,7 +95,7 @@ ACT.tripStep = async id => {
   if (gps) { t[step[2]] = gps; upsert('trips', t); Track.mark(gps); }
   log(step[3], id, `Lúc ${fmtT(now)}`, gps);
   if (step[0] === 'hoan_thanh') Track.ensure();
-};
+}
 // Học tọa độ khách từ vị trí GPS tài xế check-in (chính xác hơn tọa độ ước lượng theo quận/tỉnh)
 function learnGeo(o, gps) {
   if (!gps || gps.acc > 150 || !o.customerCode) return;
@@ -90,23 +105,32 @@ function learnGeo(o, gps) {
   if (same && !['gps', 'manual'].includes(c.geoSrc)) { Object.assign(c, { lat: gps.lat, lng: gps.lng, geoSrc: 'gps' }); upsert('customers', c); }
   DB.orders.filter(x => x.customerCode === c.code && !isDone(x) && vnorm(x.address) === vnorm(o.address) && !precise(x)).forEach(x => { Object.assign(x, { lat: gps.lat, lng: gps.lng, geoSrc: 'gps' }); upsert('orders', x); });
 }
-ACT.arrive = async code => {
+ACT.arrive = code => {
+  const o = byId('orders', code);
+  openModal('Check-in đến điểm giao', `<div data-order="${esc(code)}"></div>
+    <p><b>${esc(o.customerName)}</b><br><span class="small muted">${esc(o.code)} · ${esc(addrShow(o))}</span></p>
+    <div class="mt"><b>Ảnh check-in tại điểm giao <span class="nn-tone-danger">(bắt buộc)</span></b><div class="mt">${photoPicker()}</div></div>
+    <div class="mt">${btn('Check-in: ĐÃ ĐẾN ĐIỂM GIAO', 'arriveOk', code, 'primary', 'lg', 'style="width:100%"')}</div>`);
+};
+ACT.arriveOk = async code => {
+  if (!STATE.pending.length) return toast('Cần chụp ít nhất 1 ảnh check-in tại điểm giao');
   const o = byId('orders', code), now = nowISO();
-  o.status = 'da_den'; o.tArrive = now; upsert('orders', o); renderView(); toast(`Đã đến điểm: ${fmtT(now)}`);
+  await savePhotos(o, STATE.pending, 'Đến điểm giao');
+  o.status = 'da_den'; o.tArrive = now; upsert('orders', o); closeModal(); renderView(); toast(`Đã đến điểm: ${fmtT(now)}`);
   const gps = await getGPS(); if (gps) { o.gpsArrive = gps; upsert('orders', o); learnGeo(o, gps); Track.mark(gps); }
   log('Đến điểm giao', code, `${o.customerName} · ${fmtT(now)}`, gps);
 };
 ACT.deliverOk = code => {
   const o = byId('orders', code);
   openModal('Xác nhận giao thành công', `<div data-order="${esc(code)}"></div>
-    <p><b>${esc(o.customerName)}</b><br><span class="small muted">${esc(o.code)} · ${esc(addrShow(o))} · ${num(cartonsOf(o), 0)} thùng · ${gTxt(kgOf(o))}</span></p>
+    <p><b>${esc(o.customerName)}</b><br><span class="small muted">${esc(o.code)} · ${esc(addrShow(o))} · ${cartonTxt(cartonsOf(o))} thùng · ${gTxt(kgOf(o))}</span></p>
     <div class="rw" id="dv">${fld('Người nhận hàng', 'receiver', '', { ph: 'Tên người nhận', size: 'lg', cls: 'full' })}${ftxt('Ghi chú', 'note')}</div>
-    <div class="mt"><b>Ảnh xác nhận giao ${S().requirePhoto ? '<span class="nn-tone-danger">(bắt buộc)</span>' : ''}</b><div class="mt">${photoPicker()}</div></div>
+    <div class="mt"><b>Ảnh xác nhận giao <span class="nn-tone-danger">(bắt buộc)</span></b><div class="mt">${photoPicker()}</div></div>
     <div class="mt">${btn('Check-in: GIAO HÀNG THÀNH CÔNG', 'confirmDeliver', code, 'primary', 'lg', 'style="width:100%"')}</div>`);
 };
 ACT.confirmDeliver = async code => {
   const o = byId('orders', code), d = formData($('#dv')), now = nowISO();
-  if (S().requirePhoto && !STATE.pending.length && !(o.photos || []).some(p => p.kind === 'Giao thành công')) return toast('Cần chụp ít nhất 1 ảnh xác nhận giao');
+  if (!STATE.pending.length && !(o.photos || []).some(p => p.kind === 'Giao thành công')) return toast('Cần chụp ít nhất 1 ảnh xác nhận giao');
   if (STATE.pending.length) await savePhotos(o, STATE.pending, 'Giao thành công');
   Object.assign(o, { status: 'giao_thanh_cong', tDelivered: now, receiver: d.receiver, deliverNote: d.note });
   if (!o.tArrive) o.tArrive = now;
@@ -118,12 +142,14 @@ ACT.deliverFail = code => {
   const o = byId('orders', code);
   openModal('Báo không giao được', `<div data-order="${esc(code)}"></div>
     <p><b>${esc(o.customerName)}</b> <span class="small muted">${esc(o.code)}</span></p>
-    <div class="rw" id="fv">${fsel('Lý do', 'reason', FAIL_REASONS.map(x => [x, x]), FAIL_REASONS[0], { cls: 'full', size: 'lg' })}${ftxt('Ghi chú', 'note')}</div>
+    <div class="rw" id="fv">${fsel('Lý do không giao được (bắt buộc)', 'reason', FAIL_REASONS.map(x => [x, x]), '', { empty: '— Chọn lý do —', cls: 'full', size: 'lg' })}${ftxt('Ghi chú (bắt buộc nếu chọn “Khác”)', 'note')}</div>
     <div class="mt"><b>Ảnh hiện trường (nên có)</b><div class="mt">${photoPicker()}</div></div>
     <div class="mt">${btn('Xác nhận không giao được', 'confirmFail', code, 'danger', 'lg', 'style="width:100%"')}</div>`);
 };
 ACT.confirmFail = async code => {
   const o = byId('orders', code), d = formData($('#fv')), now = nowISO();
+  if (!d.reason) return toast('Phải chọn lý do không giao được');
+  if (d.reason === 'Khác' && !String(d.note || '').trim()) return toast('Chọn “Khác” thì bắt buộc ghi chú lý do cụ thể');
   if (STATE.pending.length) await savePhotos(o, STATE.pending, 'Không giao được');
   Object.assign(o, { status: 'giao_that_bai', tFailed: now, failReason: d.reason + (d.note ? ' – ' + d.note : '') });
   if (!o.tArrive) o.tArrive = now;
@@ -189,8 +215,8 @@ function vReview() {
   <div class="filters">${fsel('Phạm vi', 'scope', [['range', 'Chỉ khoảng ngày đã chọn']], f.scope, { empty: 'Tất cả các ngày', cls: 'narrow', attrs: 'data-chg="f"' })}${f.scope === 'range' ? rangeBar() : ''}
     ${isAdmin() ? fsel('Người xác nhận cuối (gợi ý Admin)', 'approver', ad.map(u => [u.id, u.name]), ME.id, { cls: 'narrow', attrs: 'id="approver"' }) : ''}</div>
   ${list.length ? list.slice(pg.from, pg.to).map(o => `<div class="job"><div class="rw sb center">
-      <label class="check" style="padding:0">${isAdmin() ? `<input type="checkbox" class="rv" value="${esc(o.code)}" ${o.status === 'giao_thanh_cong' ? 'checked' : ''}>` : ''}<span><b class="nn-mono">${esc(o.code)}</b> · ${esc(o.customerName)} <span class="small muted">· ${fmtD(o.date)} · ${esc(userName(o.driverId))}</span></span></label>${badge(OST, o.status)}</div>
-    <div class="small mt">${o.status === 'giao_thanh_cong' ? `Giao lúc <b>${fmtT(o.tDelivered)}</b> · ${dueTag(o)} · ${num(cartonsOf(o), 0)} thùng · ${gTxt(kgOf(o))}${o.receiver ? ' · Người nhận: ' + esc(o.receiver) : ''}${o.deliverNote ? ' · ' + esc(o.deliverNote) : ''}` : `Báo lúc <b>${fmtT(o.tFailed)}</b> · Lý do: <b>${esc(o.failReason)}</b>`}
+      <label class="check" style="padding:0">${isAdmin() ? `<input type="checkbox" class="rv" value="${esc(o.code)}" ${o.status === 'giao_thanh_cong' ? 'checked' : ''}>` : ''}<span><b class="nn-mono">${esc(o.code)}</b> · ${esc(o.customerName)} <span class="small muted">· ${fmtD(o.date)} · ${esc(userName(o.driverId))}</span> ${attTag(o, false)}</span></label>${badge(OST, o.status)}</div>
+    <div class="small mt">${o.status === 'giao_thanh_cong' ? `Giao lúc <b>${fmtT(o.tDelivered)}</b> · ${dueTag(o)} · ${cartonTxt(cartonsOf(o))} thùng · ${gTxt(kgOf(o))}${o.receiver ? ' · Người nhận: ' + esc(o.receiver) : ''}${o.deliverNote ? ' · ' + esc(o.deliverNote) : ''}` : `Báo lúc <b>${fmtT(o.tFailed)}</b> · Lý do: <b>${esc(o.failReason)}</b>`}
       ${(o.photos || []).length ? '' : ' ' + statusTag('Chưa có ảnh', 'danger')}</div>
     ${thumbs(o)}
     ${isAdmin() ? `<div class="rw center mt">${o.status === 'giao_thanh_cong' ? `${btn('Duyệt hoàn tất', 'approve', o.code, 'primary', 'sm')}${btn('Trả lại tài xế', 'reject', o.code, 'secondary', 'sm')}`
@@ -215,8 +241,8 @@ ACT.redeliver = code => {
   const o = byId('orders', code), oldTrip = o.tripCode;
   Object.assign(o, { adminConfirmBy: approverId(), adminConfirmAt: nowISO() }); upsert('orders', o);
   const nc = nextCode('DH', d, 'orders');   // đơn mới giữ lịch sử đơn cũ
-  const n = { ...o, id: nc, code: nc, date: d, dueDate: d, status: 'cho_phan_cong', driverId: '', tripCode: '', seq: null, eta: '', tArrive: null, tDelivered: null, tFailed: null, failReason: '', photos: [], adminConfirmAt: null, adminConfirmBy: '', gpsArrive: null, gpsDone: null, note: `Giao lại từ ${code}. ${o.note || ''}`.trim(), createdAt: nowISO(), createdBy: ME.id, tAssigned: null, receiver: '', deliverNote: '', orderDate: today() };
-  upsert('orders', n); log('Lên lịch giao lại', code, `Đơn mới ${nc} ngày ${fmtD(d)} (chuyến cũ ${oldTrip})`); toast(`Đã tạo đơn giao lại ${nc}`); renderView();
+  const n = { ...o, id: nc, code: nc, date: d, dueDate: d, attempts: (o.attempts || 0) + 1, prevCode: code, status: 'cho_phan_cong', driverId: '', tripCode: '', seq: null, eta: '', tArrive: null, tDelivered: null, tFailed: null, failReason: '', photos: [], adminConfirmAt: null, adminConfirmBy: '', gpsArrive: null, gpsDone: null, note: `Giao lại từ ${code}. ${o.note || ''}`.trim(), createdAt: nowISO(), createdBy: ME.id, tAssigned: null, receiver: '', deliverNote: '' };
+  upsert('orders', n); log('Lên lịch giao lại', code, `Đơn mới ${nc} ngày ${fmtD(d)} · đã giao ${n.attempts} lần (chuyến cũ ${oldTrip})`); toast(`Đã đưa về chờ phân công: ${nc} (đã giao ${n.attempts} lần)`); renderView();
 };
 ACT.closeFail = code => { const o = byId('orders', code); Object.assign(o, { adminConfirmBy: approverId(), adminConfirmAt: nowISO() }); upsert('orders', o); log('Admin chốt không giao', code, o.failReason); renderView(); };
 
@@ -261,7 +287,7 @@ function vSettle() {
 ACT.settleOne = k => {
   const r = settleRows().find(x => x.k === k); if (!r) return;
   openModal(`Đối soát – ${esc(userName(r.driverId))} – ${fmtD(r.date)}`, `
-    ${tbl(['Mã đơn', 'Khách', 'Hạn giao', ['Thùng', 'num'], ['Gram', 'num'], 'Trạng thái'], r.os.map(o => `<tr><td class="nn-mono">${esc(o.code)}</td><td class="wrap">${esc(o.customerName)}</td><td>${dueTag(o)}</td><td class="num">${num(cartonsOf(o), 0)}</td><td class="num">${gNum(kgOf(o))}</td><td>${badge(OST, o.status)}</td></tr>`))}
+    ${tbl(['Mã đơn', 'Khách', 'Hạn giao', ['Thùng', 'num'], ['Gram', 'num'], 'Trạng thái'], r.os.map(o => `<tr><td class="nn-mono">${esc(o.code)}</td><td class="wrap">${esc(o.customerName)}</td><td>${dueTag(o)}</td><td class="num">${cartonTxt(cartonsOf(o))}</td><td class="num">${gNum(kgOf(o))}</td><td>${badge(OST, o.status)}</td></tr>`))}
     ${r.pending.length ? `<div class="mt">${alertBox('warning', '', `Còn ${r.pending.length} đơn chưa xử lý xong – nên chốt sau khi tài xế về kho.`)}</div>` : ''}
     <div class="rw mt" id="sf">${fld('Ghi chú đối soát', 'note', r.st?.note || '', { cls: 'full' })}</div>
     <div class="rw center mt"><span class="grow small muted">Giao TC ${num(r.ok.length, 0)}/${num(r.os.length, 0)} đơn · ${num(r.cartons, 0)} thùng · ${gTxt(r.kg)}</span>${can('settle') ? btn('Xác nhận đã đối soát', 'saveSettle', k, 'primary') : ''}</div>`, true);

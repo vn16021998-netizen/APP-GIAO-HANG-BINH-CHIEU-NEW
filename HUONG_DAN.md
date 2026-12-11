@@ -1,6 +1,6 @@
 # App quản lý công việc giao hàng của tài xế nhà Bình Chiểu
 
-Phiên bản **3.2.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
+Phiên bản **3.4.0** · Kho vận NutriNest · Ứng dụng web cài được lên điện thoại (PWA).
 
 **Chạy hoàn toàn trên GitHub Pages + Supabase** (không dùng Google Sheet / Apps Script nữa). Dữ liệu và ảnh nằm trên **Supabase**; một máy tính văn phòng tự sao lưu về **OneDrive** mỗi ngày. Khối lượng hàng hiển thị theo **gram**; tải trọng xe tính **kg**.
 
@@ -18,6 +18,7 @@ Phiên bản **3.2.0** · Kho vận NutriNest · Ứng dụng web cài được 
 | `app.js`, `views-ops.js`, `views-field.js`, `views-admin.js` | Các màn hình |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Cài lên màn hình chính (icon thường + icon maskable cho Android), chạy toàn màn hình, mở được khi mất mạng |
 | `version.json` | Số phiên bản mới nhất, để app báo “Có phiên bản mới” |
+| `HUONG_DAN_TAI_LEN.md` | **Mỗi file tải vào thư mục nào trên GitHub, bản nào cần tải file nào, khi nào chạy SQL trên Supabase** |
 | `supabase-schema.sql` | Cài Supabase: bảng dữ liệu, kho ảnh, nhịp giữ hoạt động, xem dung lượng, các bảng xem như Excel (`xl_…`) |
 | `.github/workflows/supabase-giu-hoat-dong.yml` | GitHub tự “đánh thức” Supabase 2 ngày/lần (chống tự tạm dừng sau 7 ngày) |
 | `onedrive-sync/` | **Sao lưu về OneDrive cá nhân**: bộ cài cho máy tính văn phòng, tự chép dữ liệu (Excel) + ảnh lúc 12:00, 17:30 và khi đăng nhập Windows (mục 2.5) |
@@ -209,10 +210,13 @@ App **tự quy đổi** địa chỉ cũ sang địa chỉ mới cho khách hàn
 
 ## 5. Quy trình làm việc
 1. **Đơn giao → Nhập đơn từ Excel** (mục 6), hoặc **Tạo đơn** thủ công (gõ để tìm khách, chọn là tự điền mã địa chỉ, địa chỉ, tỉnh, hạn giao; chọn **Mã địa chỉ** khác để đổi điểm giao, app hiện ngay địa chỉ mới bên dưới).
-   - **Xóa đơn chờ phân công**: ở danh sách Đơn giao, Admin / Điều phối tick ô đầu dòng (hoặc bấm *Chọn tất cả đơn chờ phân công*) rồi bấm **Xóa … đơn đã chọn**. Chỉ xóa được đơn *Chờ phân công*; Admin xóa được cả đơn *Đã phân công*. Đơn bị xóa trên mọi máy.
-2. **Giao việc**: chọn **một hoặc nhiều ngày** xuất phát (bỏ chọn ngày nghỉ), cho phép **giao sớm** tối đa N ngày, chọn tài xế → **Chia đều & tối ưu tuyến** → xem lại, chuyển đơn giữa tài xế / ngày nếu cần → **Xác nhận tạo chuyến**.
-3. **Tài xế** (Việc của tôi): *Nhận chuyến → Bắt đầu lên hàng → Bắt đầu di chuyển → Đã đến điểm → Giao thành công (chụp ảnh, người nhận) / Không giao được → Về kho*. Mỗi bước ghi giờ chính xác đến từng giây kèm GPS.
-4. **Duyệt**: Admin là người xác nhận cuối cùng (duyệt, trả lại tài xế, cho giao lại, chốt không giao).
+   - **Xóa đơn**: ở danh sách Đơn giao, tick ô đầu dòng (hoặc *Chọn tất cả…*) rồi bấm **Xóa … đơn đã chọn**; hoặc mở đơn → **Xóa đơn**. **Điều phối** chỉ xóa được đơn *Chờ phân công*; **Admin xóa được mọi loại đơn** (kể cả đang giao, đã giao, đã duyệt). Mỗi lần xóa app hiện **hộp xác nhận** và bắt buộc **chọn lý do** (Nhập nhầm / trùng đơn, Khách hủy đơn, Đơn thử nghiệm, Sai thông tin đơn, Khác – chọn *Khác* thì phải ghi chú). Lý do ghi vào **Nhật ký** của từng đơn. Đơn bị xóa trên mọi máy và khỏi báo cáo / đối soát; ảnh đã chụp vẫn còn trên Supabase; chuyến chưa chạy mà hết đơn thì bị xóa theo.
+2. **Giao việc**: chọn **một hoặc nhiều ngày** xuất phát (bỏ chọn ngày nghỉ), cho phép **giao sớm** tối đa N ngày; ô **Tỉnh** là danh sách xổ xuống **chọn được nhiều tỉnh** (chọn tỉnh nào thì chỉ hiện, chỉ tick và chỉ chia việc cho các đơn của tỉnh đó; đơn tỉnh khác tự ẩn và bỏ tick); tick lại đơn cần giao rồi bấm **Chia đều & tối ưu tuyến** → xem lại, chuyển đơn giữa tài xế / ngày nếu cần → **Xác nhận tạo chuyến**.
+   - **Một tài xế có thể chạy nhiều chuyến trong ngày** (về kho, lên hàng lại rồi đi tiếp). App tự tách chuyến khi xe đầy, khi chuyến vượt **thời gian tối đa** hoặc **số điểm tối đa** (chọn ở mục 1 của màn Giao việc; mặc định lấy từ Quản trị). Ở phương án đề xuất, mỗi tài xế có ô **Số chuyến: tự động / ít nhất 2, 3, 4 chuyến** để bạn tự quyết định.
+3. **Tài xế** (Việc của tôi): *Nhận chuyến → Bắt đầu lên hàng → Bắt đầu di chuyển → Đã đến điểm → Giao thành công / Không giao được → Về kho*. Mỗi bước ghi giờ chính xác đến từng giây kèm GPS.
+   - **Bắt buộc chụp ảnh** ở: **Bắt đầu lên hàng**, **Bắt đầu di chuyển**, **check-in đến từng điểm giao** và **giao thành công từng điểm** (chưa có ảnh thì app không cho qua bước). Ảnh của chuyến hiện ngay trong thẻ chuyến.
+   - **Không giao được**: bắt buộc **chọn lý do** (danh sách có mục **Khác**); chọn **Khác** thì bắt buộc **ghi chú** lý do cụ thể. Ảnh hiện trường nên chụp nhưng không bắt buộc.
+4. **Duyệt**: Admin là người xác nhận cuối cùng (duyệt, trả lại tài xế, cho giao lại, chốt không giao). **Giao lại**: đơn quay về **Chờ phân công** và hiện dòng chữ đỏ **“Đã giao 1 lần”** (giao lại lần nữa thì “Đã giao 2 lần”, …) ở danh sách Giao việc, Đơn giao, chi tiết đơn và thẻ việc của tài xế.
 5. **Ảnh giao**: lọc theo ngày, nhóm đơn, **mã đơn**, **khách hàng**.
 6. **Đối soát**: theo tài xế và ngày — số đơn, giao thành công, số thùng, khối lượng (gram), tỷ lệ đúng hạn; bấm *Chốt kết quả*. (Đã bỏ thu hộ.)
 7. **Báo cáo**: tỷ lệ giao thành công, đúng hạn, giao sớm, thùng, khối lượng (gram), theo tài xế / tỉnh, lý do không giao được.
@@ -232,18 +236,17 @@ Menu **Dashboard** (ngay dưới Tổng quan). Chọn khoảng ngày (**Hôm nay
 - **Tỷ lệ giao thành công** ở Dashboard = đơn thành công / đơn đã có kết quả (thành công + không giao được); màn **Báo cáo** tính trên tổng đơn nên số có thể khác.
 - Biểu đồ vẽ trong app, không cần mạng thêm; số liệu lấy từ dữ liệu đã đồng bộ trên máy (app chỉ giữ số tháng gần nhất đã chọn ở Quản trị).
 
-## 6. Nhập đơn từ file mẫu đơn giao
-File mẫu (bấm **Tải file mẫu** trong cửa sổ nhập) gồm các cột: **MÃ HÀNG, MÔ TẢ, MÃ KH, TÊN KHÁCH HÀNG, MÃ ĐỊA CHỈ, ĐỊA CHỈ, SỐ ĐƠN HÀNG XUẤT, TÊN TÀI XẾ, MÃ ĐƠN HÀNG XUẤT, NGÀY XUẤT HÀNG THỰC TẾ, NGÀY ĐẶT HÀNG, HẠN GIAO, SỐ LƯỢNG THÙNG, KG**. Cột nhận diện theo tên (không phân biệt hoa thường, dấu), thứ tự cột không quan trọng. Nếu file có thêm KHUNG GIỜ, KHÔNG GIAO SỚM, GHI CHÚ thì app vẫn đọc.
-- **MÃ KH** (nên điền): khớp chính xác khách trong danh mục; có MÃ KH thì TÊN KHÁCH HÀNG được bỏ trống.
-- **MÃ ĐỊA CHỈ**: chọn đúng điểm giao của khách nhiều địa chỉ. Bỏ trống cột ĐỊA CHỈ thì app lấy địa chỉ theo mã này.
-- **ĐỊA CHỈ**: ghi địa chỉ cũ hay mới đều được, app tự quy đổi (mục 4b). Xem trước khi nhập có cột **Địa chỉ mới**.
-- Mỗi dòng là một mặt hàng; các dòng cùng **MÃ ĐƠN HÀNG XUẤT** gộp thành **1 đơn** (cộng thùng và khối lượng). Mã đơn này là mã duy nhất của đơn.
-- **Khách hàng** khớp theo tên với danh mục (hoặc theo MÃ KH). Tên chưa có trong danh mục thì app tạo khách mới (mã KM0001…) để bạn bổ sung địa chỉ, tuyến.
-- **Hạn giao = NGÀY ĐẶT HÀNG + hạn mức giao hàng của khách** (số ngày trong file “Hạn mức giao hàng”, khách chưa có thì lấy mặc định 3 ngày, đổi trong Quản trị). Có cột HẠN GIAO thì dùng cột đó.
-- Nếu có cả **TÊN TÀI XẾ** (trùng tên trong app) và **NGÀY XUẤT HÀNG THỰC TẾ**, đơn được gán luôn vào chuyến của tài xế ngày đó.
-- Đơn trùng mã: đơn còn “Chờ phân công” được cập nhật, đơn đã phân công / đã giao được giữ nguyên.
-- Số theo kiểu Excel: dấu chấm là thập phân. Cột **KG** giữ như file xuất kho (126.945 = 126,945 kg); app tự đổi và hiển thị **126.945 g**. Nếu file đã ghi sẵn gram thì đặt tên cột là **GRAM** (app lấy đúng số gram, ưu tiên hơn cột KG).
-- **Khối lượng hiển thị theo gram** ở mọi màn hình, báo cáo, đối soát và file Excel xuất ra (cột `KHOI_LUONG_G`). Riêng **tải trọng xe** (danh mục Xe, cảnh báo vượt tải, tải của chuyến so với xe) vẫn tính **kg**.
+## 6. Nhập đơn từ file mẫu nhập đơn
+**Đơn giao → Nhập đơn từ Excel → Tải file mẫu** (file `MauNhapDon.xlsx`, giống file “mẫu nhập đơn new” của bạn). Các cột: **MÃ HÀNG, MÔ TẢ, MÃ KHÁCH HÀNG, TÊN KHÁCH HÀNG, Địa chỉ, NGÀY TẠO, SỐ LƯỢNG THÙNG, Khối Lượng**. Cột nhận diện theo tên (không phân biệt hoa thường, dấu), thứ tự cột không quan trọng.
+- **Mã đơn do app tự sinh** dạng `yyyymmdd-MÃ KHÁCH HÀNG` (vd `20261211-C01870`; khách chưa có mã thì dùng tên viết liền). Các dòng hàng của **cùng 1 khách trong cùng 1 ngày tạo** gộp thành **1 đơn** (cộng thùng và khối lượng). Nhập lại cùng file thì cập nhật đơn còn “Chờ phân công”, **không tạo trùng**.
+- **NGÀY TẠO** (dd/mm/yyyy) được dùng **đúng làm ngày tạo đơn** (không lấy ngày hôm nay). Dòng nào thiếu ngày thì app báo trước khi nhập.
+- **Hạn giao = ngày tạo (tính là ngày thứ 1) + hạn mức giao của khách − 1 ngày.** Ví dụ hạn mức 3 ngày, tạo 11/12 → hạn giao **13/12** (11 là ngày 1, 12 là ngày 2, 13 là ngày 3). Khách chưa có hạn mức dùng mặc định trong Quản trị (3 ngày). Áp dụng cho đơn tạo bằng Excel và đơn tạo tay; đơn đã có trước đó giữ nguyên hạn giao.
+- **MÃ KHÁCH HÀNG**: khớp chính xác khách trong danh mục (nên điền). Bỏ trống thì khớp theo **TÊN KHÁCH HÀNG**. Tên có ghi chú kiểu “ECOM BC 10/12,GIAO 11/12” thì app tự tách phần ghi chú vào **ghi chú đơn**. Tên chưa có trong danh mục thì tạo khách mới (mã KM0001…) để bổ sung địa chỉ sau.
+- **Địa chỉ**: bỏ trống thì lấy địa chỉ trong danh mục khách; ghi địa chỉ cũ hay mới đều được, app tự quy đổi (mục 4b).
+- **Khối Lượng tính bằng gram** (630000 = 630.000 g = 630 kg). **SỐ LƯỢNG THÙNG** có thể lẻ (1,5).
+- Khối lượng hiển thị theo **gram** ở mọi màn hình, báo cáo, đối soát và file Excel xuất ra (cột `KHOI_LUONG_G`). Riêng **tải trọng xe** vẫn tính **kg**.
+- File mẫu cũ (có MÃ ĐƠN HÀNG XUẤT, KG, HẠN GIAO, TÊN TÀI XẾ, NGÀY XUẤT HÀNG THỰC TẾ…) vẫn đọc được: có cột mã đơn thì các dòng cùng mã gộp thành 1 đơn; có TÊN TÀI XẾ + NGÀY XUẤT HÀNG thì đơn được gán luôn vào chuyến.
+- Đơn trùng mã: đơn “Chờ phân công” được cập nhật; đơn đã phân công / đã giao được giữ nguyên.
 
 ## 7. Danh mục
 - **Khách hàng**: lọc theo tỉnh, kênh, loại tọa độ; tìm theo mã, tên, địa chỉ, **mã địa chỉ**; sửa tự do (mã, tên, **mã địa chỉ mặc định**, nhiều địa chỉ giao dạng `MÃ ĐỊA CHỈ | địa chỉ`, hạn mức, tọa độ…). Bảng hiển thị mã địa chỉ, địa chỉ mới và địa chỉ cũ. Khách nhận hàng **trong giờ hành chính**; **không có khung giờ cố định theo khách**, khung giờ chọn theo từng đơn (Giờ hành chính, 08–10, 10–12, 13–15, 15–17…).

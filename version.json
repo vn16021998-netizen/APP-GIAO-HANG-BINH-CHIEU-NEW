@@ -1,7 +1,13 @@
 {
-  "version": "3.2.0",
+  "version": "3.4.0",
   "date": "2026-12-04",
   "notes": [
+    "Admin xóa được mọi loại đơn trong Đơn giao (từng đơn hoặc chọn hàng loạt); trước khi xóa phải chọn lý do (Khác thì ghi chú) và xác nhận, lý do ghi vào Nhật ký",
+    "Nhập đơn theo file mẫu mới “mẫu nhập đơn new”: mã đơn tự sinh yyyymmdd-MÃ KH, ngày tạo lấy từ cột NGÀY TẠO, khối lượng tính bằng gram",
+    "Hạn giao = ngày tạo (ngày 1) + hạn mức − 1 ngày (vd hạn mức 3 ngày, tạo 11/12 → 13/12)",
+    "Giao việc: sửa lỗi nút “Chia đều” bị khóa sau khi bỏ hết rồi tick lại; chọn nhiều tỉnh; chỉ chia việc cho đơn đang hiển thị; tài xế chạy nhiều chuyến/ngày (giới hạn thời gian, số điểm, chọn số chuyến)",
+    "Duyệt → Giao lại: đơn về chờ phân công và hiện chữ đỏ “Đã giao N lần”",
+    "Tài xế: bắt buộc chụp ảnh khi bắt đầu lên hàng, bắt đầu di chuyển, đến điểm, giao thành công; không giao được phải chọn lý do (Khác thì ghi chú bắt buộc)",
     "Tab Dashboard mới (Admin, Điều phối, Kế toán): chỉ số cần xử lý ngay, kết quả giao hàng so với kỳ trước, hiệu suất vận hành và 8 biểu đồ (xu hướng, tình trạng đơn, đơn tồn theo hạn, theo tài xế, theo tỉnh, giờ giao, lý do không giao được); tự làm mới",
     "Bộ lọc ngày có thêm “7 ngày qua” và “30 ngày qua” ở Dashboard",
     "Hướng dẫn cài app trên Android ghi đúng tên mục “Cài đặt và tạo lối tắt” của Chrome mới",

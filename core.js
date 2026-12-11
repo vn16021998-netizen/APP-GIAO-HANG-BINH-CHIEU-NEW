@@ -7,7 +7,7 @@
    ===================================================================== */
 
 const APP_NAME = 'App quản lý công việc giao hàng của tài xế nhà Bình Chiểu';
-const APP_VERSION = '3.2.0';   // đổi cùng version.json mỗi lần phát hành
+const APP_VERSION = '3.4.0';   // đổi cùng version.json mỗi lần phát hành
 const SCHEMA_VERSION = 3;      // tăng khi đổi cấu trúc dữ liệu → tự chạy migrate()
 
 const ROLES = { admin: 'Quản trị (Admin)', dieuphoi: 'Điều phối', taixe: 'Tài xế', ketoan: 'Kế toán / Đối soát' };
@@ -35,7 +35,7 @@ const DONE_ST = ['giao_thanh_cong', 'giao_that_bai', 'hoan_tat'];
 const OK_ST = ['giao_thanh_cong', 'hoan_tat'];
 const ACTIVE_TRIP = ['dang_len_hang', 'dang_di_chuyen'];
 const FAIL_REASONS = ['Khách vắng / không liên lạc được', 'Khách hẹn giao lại', 'Khách từ chối nhận', 'Sai địa chỉ', 'Hàng hư hỏng / thiếu', 'Không kịp thời gian', 'Xe hỏng / sự cố', 'Khác'];
-const PHOTO_KINDS = ['Lên hàng', 'Giao thành công', 'Không giao được', 'Chứng từ / hóa đơn', 'Khác'];
+const PHOTO_KINDS = ['Lên hàng', 'Bắt đầu di chuyển', 'Đến điểm giao', 'Giao thành công', 'Không giao được', 'Chứng từ / hóa đơn', 'Khác'];
 // Khách nhận hàng trong giờ hành chính; mỗi đơn có thể một khung giờ khác nhau (không cố định theo khách)
 const OFFICE = 'Giờ hành chính';
 const TIME_WINDOWS = [OFFICE, '08:00-10:00', '10:00-12:00', '08:00-12:00', '13:00-15:00', '15:00-17:00', '13:00-17:00'];
@@ -61,6 +61,8 @@ function localDate(d) { return `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(
 const today = () => localDate(new Date());
 const dt0 = s => new Date(s + 'T00:00:00');
 const addDays = (s, n) => { const d = dt0(s); d.setDate(d.getDate() + n); return localDate(d); };
+// Hạn giao: ngày tạo đơn tính là ngày thứ 1 → hạn mức 3 ngày, tạo 11/12 thì hạn giao 13/12 (không phải 14/12)
+const dueFrom = (orderDate, sla) => { const n = (sla === null || sla === undefined || sla === '' || !isFinite(Number(sla))) ? Number((typeof S === 'function' && S()?.defaultSlaDays) ?? 3) : Number(sla); return addDays(orderDate, Math.max(0, n - 1)); };
 const diffDays = (a, b) => Math.round((dt0(b) - dt0(a)) / 864e5);           // b - a (ngày)
 const WDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const wday = s => WDAY[dt0(s).getDay()];
@@ -106,6 +108,7 @@ const isDone = o => DONE_ST.includes(o.status);
 const kgOf = o => Number(o.weightKg) || 0;
 const gOf = o => Math.round(kgOf(o) * 1000);
 const cartonsOf = o => Number(o.cartons) || 0;
+const cartonTxt = n => num(n, Number.isInteger(Math.round(n * 100) / 100) ? 0 : 1);
 const TONE_ICON = { success: 'M5 12.5l4.5 4.5L19 7.5', warning: 'M12 7v5l3 2|M12 21a9 9 0 100-18 9 9 0 000 18z', danger: 'M6 6l12 12M18 6L6 18', info: 'M12 11v6|M12 7.5v.5|M12 21a9 9 0 100-18 9 9 0 000 18z' };
 const svgIcon = (paths, s = 14) => `<svg class="nn-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths.split('|').map(d => `<path d="${d}"/>`).join('')}</svg>`;
 // Trạng thái luôn có icon + chữ (không chỉ bằng màu)
@@ -230,7 +233,7 @@ async function hashPin(id, pin) {
 const defaultSettings = () => ({
   id: 'main', depot: { name: 'Nhà máy Bình Chiểu', address: 'P. Bình Chiểu, TP. Thủ Đức, TP.HCM', lat: 10.8822, lng: 106.7287 },
   speedKmh: 22, highwayKmh: 45, roadFactor: 1.35, loadMin: 30, defaultServiceMin: 10, startTime: '07:30', requirePhoto: true,
-  missingCoordMin: 12, retentionMonths: 3, keepRoute: true, useCapacity: true, defaultSlaDays: 3, earlyDays: 3, trackSyncSec: 180, maxDayKm: 250,
+  missingCoordMin: 12, maxTripMin: 240, maxStops: 0, retentionMonths: 3, keepRoute: true, useCapacity: true, defaultSlaDays: 3, earlyDays: 3, trackSyncSec: 180, maxDayKm: 250,
   schemaVersion: SCHEMA_VERSION,
 });
 function buildCustomer(c, addrs, prev) {
@@ -575,16 +578,31 @@ const capOfVeh = plate => Number(byId('vehicles', plate)?.capacityKg) || 0;     
 const capOf = driverId => capOfVeh(byId('users', driverId)?.vehicle);
 const capOn = () => S().useCapacity !== false;
 const tripLoad = t => tripOrders(t).reduce((s, o) => s + kgOf(o), 0);
+// Giới hạn mỗi chuyến: thời gian (phút) và số điểm; 0 = không giới hạn. Khi lập phương án ở màn Giao việc thì dùng giá trị chọn ở đó (PLAN_LIM).
+let PLAN_LIM = null;
+const withLim = (lim, fn) => { const old = PLAN_LIM; PLAN_LIM = lim || null; try { return fn(); } finally { PLAN_LIM = old; } };
+const tripLimits = () => PLAN_LIM || { min: Number(S()?.maxTripMin ?? 240) || 0, stops: Number(S()?.maxStops ?? 0) || 0 };
 function splitByCapacity(orders, cap, fast = true) {
   if (!orders.length) return [];
-  if (!capOn() || !cap) return [orders];
-  const trips = []; let cur = [], load = 0;
+  const lim = tripLimits(), useCap = capOn() && cap;
+  if (!useCap && !lim.min && !lim.stops) return [orders];
+  const trips = []; let cur = [], load = 0, tm = 0, prev = depotPt();
   for (const o of optimizeRoute(orders, depotPt(), fast)) {
-    if (cur.length && load + kgOf(o) > cap) { trips.push(cur); cur = []; load = 0; }
-    cur.push(o); load += kgOf(o);
+    const add = travelMin(prev, o) + svcMin(o), back = travelMin(o, depotPt());
+    if (cur.length && ((useCap && load + kgOf(o) > cap) || (lim.stops && cur.length >= lim.stops) || (lim.min && (S().loadMin || 0) + tm + add + back > lim.min))) { trips.push(cur); cur = []; load = 0; tm = 0; prev = depotPt(); }
+    tm += travelMin(prev, o) + svcMin(o); cur.push(o); load += kgOf(o); prev = o;
   }
   if (cur.length) trips.push(cur);
   return trips;
+}
+// Tách thành ít nhất forceN chuyến (điều phối chọn tay), vẫn tuân theo tải trọng / thời gian
+function legsFor(orders, cap, forceN = 0, fast = false) {
+  if (forceN > 1 && orders.length > 1) {
+    const seq = optimizeRoute(orders, depotPt(), fast), n = Math.min(forceN, seq.length), size = Math.ceil(seq.length / n), chunks = [];
+    for (let i = 0; i < seq.length; i += size) chunks.push(seq.slice(i, i + size));
+    return chunks.flatMap(c => splitByCapacity(c, cap, fast));
+  }
+  return splitByCapacity(orders, cap, fast);
 }
 const dayMinutes = (orders, cap) => splitByCapacity(orders, cap).reduce((s, ch) => s + tourMinutes(ch), 0);
 
@@ -1010,8 +1028,8 @@ function xlDate(v) {
 const ORDER_HEADERS = {
   itemCode: ['ma hang'], itemDesc: ['mo ta'], customerName: ['ten khach hang', 'khach hang', 'ten kh'], customerCode: ['ma kh', 'ma khach hang'],
   refNo: ['so don hang xuat', 'so don xuat'], driverName: ['ten tai xe', 'tai xe'], code: ['ma don hang xuat', 'ma don giao', 'ma don'],
-  shipDate: ['ngay xuat hang thuc te', 'ngay xuat hang'], orderDate: ['ngay dat hang', 'ngay tao don'], cartons: ['so luong thung', 'so thung', 'thung'],
-  kg: ['kg', 'khoi luong kg', 'khoi luong'], gram: ['gram', 'gam', 'g', 'khoi luong gram', 'khoi luong (gram)', 'khoi luong (g)', 'khoi luong g', 'trong luong gram', 'trong luong (g)'], dueDate: ['han giao', 'han giao hang'], address: ['dia chi giao hang', 'dia chi giao', 'dia chi'],
+  shipDate: ['ngay xuat hang thuc te', 'ngay xuat hang'], orderDate: ['ngay dat hang', 'ngay tao don', 'ngay tao'], cartons: ['so luong thung', 'so thung', 'thung'],
+  kg: ['kg', 'khoi luong kg'], gram: ['khoi luong', 'gram', 'gam', 'g', 'khoi luong gram', 'khoi luong (gram)', 'khoi luong (g)', 'khoi luong g', 'trong luong gram', 'trong luong (g)'], dueDate: ['han giao', 'han giao hang'], address: ['dia chi giao hang', 'dia chi giao', 'dia chi'],
   addrCode: ['ma dia chi'], timeWindow: ['khung gio', 'khung gio giao'], note: ['ghi chu'], noEarly: ['khong giao som'],
 };
 function mapHeaders(keys, spec) {
@@ -1036,7 +1054,14 @@ function matchCustomer(idx, name, code) {
   const hits = new Set(); for (const [k, c] of idx.list) if (n.length >= 6 && (k.includes(n) || (k.length >= 10 && n.includes(k)))) hits.add(c);
   return hits.size === 1 ? [...hits][0] : null;
 }
-// Đọc sheet → danh sách đơn đã gộp theo mã đơn
+// Tên khách có ghi chú giao hàng ở cuối (vd “ECOM BC 10/12,GIAO 11/12”) → tách tên thật và ghi chú
+function stripCustNote(s) {
+  const m = /\s+\d{1,2}\s*\/\s*\d{1,2}(\s*\/\s*\d{2,4})?\s*[,;:-]?\s*giao\b.*$/i.exec(s);
+  return m ? { name: s.slice(0, m.index).trim(), note: s.slice(m.index).trim() } : { name: s, note: '' };
+}
+// Đọc sheet → danh sách đơn đã gộp.
+//  • File cũ (có cột MÃ ĐƠN HÀNG XUẤT): các dòng cùng mã gộp thành 1 đơn.
+//  • File mới (không có mã đơn): mỗi khách + ngày tạo (+ địa chỉ) = 1 đơn; mã đơn tự sinh theo dạng yyyymmdd-MÃKH nên nhập lại không bị trùng.
 function parseOrderSheet(wb) {
   let best = null;
   for (const name of wb.SheetNames) {
@@ -1045,26 +1070,44 @@ function parseOrderSheet(wb) {
     const score = ['customerName', 'code', 'orderDate', 'cartons'].filter(f => map[f]).length + (map.kg || map.gram ? 1 : 0) + (map.customerName ? 2 : 0);
     if (!best || score > best.score) best = { name, rows, map, score };
   }
-  if (!best || !(best.map.customerName || best.map.customerCode)) return { error: 'Không tìm thấy cột “TÊN KHÁCH HÀNG” hoặc “MÃ KH” – hãy dùng đúng file mẫu đơn giao.', orders: [], lines: 0 };
+  if (!best || !(best.map.customerName || best.map.customerCode)) return { error: 'Không tìm thấy cột “TÊN KHÁCH HÀNG” hoặc “MÃ KHÁCH HÀNG” – hãy dùng đúng file mẫu nhập đơn.', orders: [], lines: 0 };
   const { rows, map } = best, g = f => r => map[f] ? r[map[f]] : '';
-  const groups = new Map(), errs = []; let lines = 0, skipped = 0;
+  const auto = !map.code && !map.refNo;   // file mẫu mới: không có cột mã đơn
+  const groups = new Map(), errs = []; let lines = 0, skipped = 0, noDate = 0;
   rows.forEach((r, i) => {
-    const ccode = String(g('customerCode')(r)).trim(), cname = String(g('customerName')(r)).trim() || (ccode && custOf(ccode)?.name) || '', code = String(g('code')(r)).trim(), ref = String(g('refNo')(r)).trim();
-    const gm = map.gram ? xlNum(g('gram')(r)) : null;   // cột GRAM (nếu có) ưu tiên hơn cột KG
+    const ccode = String(g('customerCode')(r)).trim(), sn = stripCustNote(String(g('customerName')(r)).trim());
+    const cname = sn.name || (ccode && custOf(ccode)?.name) || '', code = String(g('code')(r)).trim(), ref = String(g('refNo')(r)).trim();
+    const gm = map.gram ? xlNum(g('gram')(r)) : null;   // cột Khối lượng / GRAM (gram) ưu tiên hơn cột KG
     const kg = gm != null ? gm / 1000 : xlNum(g('kg')(r)), th = xlNum(g('cartons')(r));
     if (!cname && !ccode && !code && !ref && kg == null && th == null) { skipped++; return; }
     if (!cname) { errs.push(`Dòng ${i + 2}: thiếu TÊN KHÁCH HÀNG${ccode ? ` (MÃ KH ${ccode} chưa có trong danh mục)` : ''}`); return; }
-    const od = xlDate(g('orderDate')(r));
-    const key = code || ref || `${vnorm(cname)}|${od}`;
-    lines++;
+    const od = xlDate(g('orderDate')(r)), adr = String(g('address')(r)).trim(), ckey = ccode || vnorm(cname);
+    const key = code || ref || (auto ? `${ckey}|${od}|${vnorm(adr)}` : `${vnorm(cname)}|${od}`);
+    lines++; if (!od) noDate++;
     let o = groups.get(key);
-    if (!o) { o = { key, code, refNo: ref, customerName: cname, customerCode: ccode, driverName: String(g('driverName')(r)).trim(),
-      orderDate: od, shipDate: xlDate(g('shipDate')(r)), dueDate: xlDate(g('dueDate')(r)), address: String(g('address')(r)).trim(), addrCode: String(g('addrCode')(r)).trim(),
-      timeWindow: String(g('timeWindow')(r)).trim(), note: String(g('note')(r)).trim(), noEarly: /^(co|x|1|true|y|yes)$/i.test(vnorm(g('noEarly')(r))), cartons: 0, kg: 0, lines: 0, row: i + 2 }; groups.set(key, o); }
+    if (!o) { o = { key, ckey, code, refNo: ref, customerName: cname, customerCode: ccode, driverName: String(g('driverName')(r)).trim(),
+      orderDate: od, shipDate: xlDate(g('shipDate')(r)), dueDate: xlDate(g('dueDate')(r)), address: adr, addrCode: String(g('addrCode')(r)).trim(),
+      timeWindow: String(g('timeWindow')(r)).trim(), note: [String(g('note')(r)).trim(), sn.note].filter(Boolean).join(' · '), noEarly: /^(co|x|1|true|y|yes)$/i.test(vnorm(g('noEarly')(r))), cartons: 0, kg: 0, lines: 0, row: i + 2 }; groups.set(key, o); }
     o.cartons += th || 0; o.kg += kg || 0; o.lines++;
-    if (!o.orderDate && od) o.orderDate = od; if (!o.shipDate) o.shipDate = xlDate(g('shipDate')(r));
+    if (!o.orderDate && od) o.orderDate = od; if (!o.shipDate) o.shipDate = xlDate(g('shipDate')(r)); if (!o.address && adr) o.address = adr;
   });
-  return { orders: [...groups.values()], lines, skipped, errors: errs, sheet: best.name, found: Object.keys(map) };
+  if (auto) {
+    // Dòng cùng khách + cùng ngày nhưng một dòng bỏ trống địa chỉ → gộp vào dòng có địa chỉ (nếu chỉ có 1 địa chỉ)
+    const byCD = new Map();
+    for (const o of groups.values()) { const k = `${o.ckey}|${o.orderDate}`; (byCD.get(k) || byCD.set(k, []).get(k)).push(o); }
+    for (const list of byCD.values()) {
+      const named = list.filter(o => o.address);
+      if (named.length === 1) list.filter(o => !o.address).forEach(b => { named[0].cartons += b.cartons; named[0].kg += b.kg; named[0].lines += b.lines; groups.delete(b.key); });
+    }
+    // Mã đơn tự sinh: yyyymmdd-MÃ KH (khách chưa có mã: dùng tên viết liền); trùng thì thêm -2, -3…
+    const used = new Set(), slug = n => vnorm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase().slice(0, 24).replace(/-+$/, '') || 'KHACH';
+    for (const o of groups.values()) {
+      const base = `${(o.orderDate || today()).replace(/-/g, '')}-${o.customerCode || slug(o.customerName)}`; let c = base, n = 2;
+      while (used.has(c)) c = `${base}-${n++}`;
+      used.add(c); o.code = c;
+    }
+  }
+  return { orders: [...groups.values()], lines, skipped, errors: errs, sheet: best.name, found: Object.keys(map), auto, noDate };
 }
 // Dựng đơn từ dòng đã đọc: khớp khách, tính hạn giao
 function buildOrderFromRow(r, idx) {
@@ -1083,15 +1126,14 @@ function buildOrderFromRow(r, idx) {
     applyGeo(o, guessGeo(addr));
   }
   if (!o.province) { const g = guessGeo(o.address || r.customerName); if (g) applyGeo(o, g); }
-  const sla = c?.slaDays ?? S().defaultSlaDays ?? 3;
-  o.dueDate = r.dueDate || addDays(orderDate, sla); o.date = o.dueDate; o.shipDate = r.shipDate || '';
+  o.dueDate = r.dueDate || dueFrom(orderDate, c?.slaDays); o.date = o.dueDate; o.shipDate = r.shipDate || '';
   return { order: o, customer: c };
 }
 function orderFromCustomer(o, c) {
   Object.assign(o, { customerCode: c.code, customerName: c.name, phone: c.phone || '', address: c.address, addressNew: c.addressNew || '', ward: c.ward || '', addrCode: c.addrCode || '', addrApprox: !!c.addrApprox, province: c.province || '', district: c.district || '',
     serviceMin: Number(c.serviceMin) || S()?.defaultServiceMin || 10, lat: c.lat ?? null, lng: c.lng ?? null, geoSrc: c.geoSrc || '' });
   o.timeWindow = o.timeWindow || OFFICE;
-  if (!o.dueDate && o.orderDate) o.dueDate = addDays(o.orderDate, c.slaDays ?? S()?.defaultSlaDays ?? 3);
+  if (!o.dueDate && o.orderDate) o.dueDate = dueFrom(o.orderDate, c.slaDays);
   if (!o.date) o.date = o.dueDate || today();
   return o;
 }

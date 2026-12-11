@@ -222,7 +222,7 @@ function vAdmin() {
     ${fsel('Giờ xuất phát mặc định', 'startTime', START_TIMES.map(x => [x, x]), s.startTime, { cls: 'narrow' })}${fsel('Hệ số đường phố', 'roadFactor', [1.2, 1.3, 1.35, 1.4, 1.5].map(x => [x, '× ' + x]), s.roadFactor, { cls: 'narrow' })}
     ${fsel('Hạn mức giao mặc định', 'defaultSlaDays', [1, 2, 3, 5, 7, 10].map(x => [x, x + ' ngày']), s.defaultSlaDays ?? 3, { cls: 'narrow', msg: 'Khi khách chưa có hạn mức' })}${fsel('Quãng đường tối đa tự xếp', 'maxDayKm', [100, 150, 200, 250, 300, 500, 1000].map(x => [x, x + ' km một chiều']), s.maxDayKm ?? 250, { cls: 'narrow', msg: 'Đơn xa hơn để riêng, không tự xếp' })}${fsel('Giao sớm tối đa', 'earlyDays', [0, 1, 2, 3, 4, 5, 7].map(x => [x, x + ' ngày']), s.earlyDays ?? 3, { cls: 'narrow' })}
     ${fsel('Gửi hành trình GPS mỗi', 'trackSyncSec', [60, 120, 180, 300, 600].map(x => [x, x / 60 + ' phút']), s.trackSyncSec ?? 180, { cls: 'narrow', msg: 'Nhanh hơn = tốn hạn mức đám mây hơn' })}
-    ${fsel('Bắt buộc ảnh khi giao TC', 'requirePhoto', [['1', 'Có'], ['0', 'Không']], s.requirePhoto ? '1' : '0', { cls: 'narrow' })}
+    ${fsel('Mỗi chuyến tối đa (thời gian)', 'maxTripMin', [['0', 'Không giới hạn'], ['120', '2 giờ'], ['180', '3 giờ'], ['240', '4 giờ'], ['300', '5 giờ'], ['360', '6 giờ'], ['480', '8 giờ']], String(s.maxTripMin ?? 240), { cls: 'narrow', msg: 'Vượt thì tách thêm chuyến trong ngày' })}${fsel('Mỗi chuyến tối đa (số điểm)', 'maxStops', [['0', 'Không giới hạn'], ...[4, 5, 6, 8, 10, 12, 15, 20].map(x => [String(x), x + ' điểm'])], String(s.maxStops ?? 0), { cls: 'narrow' })}
     ${fsel('Gom đơn theo khu vực', 'keepRoute', [['1', 'Ưu tiên cùng quận/huyện, tỉnh'], ['0', 'Chỉ theo khoảng cách']], s.keepRoute === false ? '0' : '1', { cls: 'narrow' })}${fsel('Tải trọng xe', 'useCapacity', [['1', 'Xe đầy thì tách thêm chuyến'], ['0', 'Không xét tải trọng']], s.useCapacity === false ? '0' : '1', { cls: 'narrow' })}
   </div><div class="mt">${btn(`${ico('save')} Lưu thông số`, 'saveSettings', '', 'primary')}</div></div>
   ${cloudCard()}${retentionCard()}${versionCard()}
@@ -285,7 +285,7 @@ ACT.wipeDevice = async () => {
 ACT.saveSettings = () => {
   const d = formData($('#sf')), s = S();
   Object.assign(s, { depot: { ...s.depot, name: d.dname, lat: parseGeo(d.dlat), lng: parseGeo(d.dlng) }, speedKmh: +d.speedKmh, highwayKmh: +d.highwayKmh, loadMin: +d.loadMin, defaultServiceMin: +d.defaultServiceMin, startTime: d.startTime, roadFactor: +d.roadFactor,
-    defaultSlaDays: +d.defaultSlaDays, earlyDays: +d.earlyDays, maxDayKm: +d.maxDayKm, trackSyncSec: +d.trackSyncSec, requirePhoto: d.requirePhoto === '1', keepRoute: d.keepRoute === '1', useCapacity: d.useCapacity === '1' });
+    defaultSlaDays: +d.defaultSlaDays, earlyDays: +d.earlyDays, maxDayKm: +d.maxDayKm, trackSyncSec: +d.trackSyncSec, maxTripMin: +d.maxTripMin || 0, maxStops: +d.maxStops || 0, keepRoute: d.keepRoute === '1', useCapacity: d.useCapacity === '1' });
   upsert('settings', s); log('Sửa thông số điều phối', 'settings', JSON.stringify({ speed: s.speedKmh, hw: s.highwayKmh, load: s.loadMin, sla: s.defaultSlaDays, early: s.earlyDays })); toast('Đã lưu');
 };
 

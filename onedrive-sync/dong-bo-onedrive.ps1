@@ -50,6 +50,16 @@ function New-Client {
 }
 function Get-HttpCode($err) { try { return [int]$err.Exception.InnerException.Response.StatusCode } catch { try { return [int]$err.Exception.Response.StatusCode } catch { return 0 } } }
 
+# Chờ có mạng (vd. vừa đăng nhập Windows / vừa bật máy, Wi-Fi chưa kịp kết nối) – tối đa ~3 phút
+function Wait-Net {
+  $h = ([Uri]$Url).Host
+  for ($n = 1; $n -le 18; $n++) {
+    try { [void][System.Net.Dns]::GetHostEntry($h); if ($n -gt 1) { Ghi "Đã có mạng sau $($n - 1) lần chờ" }; return }
+    catch { if ($n -eq 1) { Ghi 'Chưa có mạng – đợi kết nối…' }; Start-Sleep -Seconds 10 }
+  }
+}
+Wait-Net
+
 # ---------- Giá trị ô Excel ----------
 function V($d, [string]$k) { if ($d -ne $null -and $d.ContainsKey($k)) { return $d[$k] } else { return $null } }
 $IsoRe = '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}'
